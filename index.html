@@ -168,9 +168,101 @@
       gap: 8px;
     }
 
+    /* Chart + Right-Hand Inspector Layout */
     .charts-stack { display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
     .charts-stack .card { margin-bottom: 0; }
-    .chart-box { position: relative; height: 265px; width: 100%; }
+    .chart-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (min-width: 860px) {
+      .chart-split {
+        grid-template-columns: minmax(0, 1fr) 270px;
+      }
+    }
+    .chart-box { position: relative; height: 265px; width: 100%; cursor: crosshair; }
+
+    .right-readout {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 265px;
+    }
+    .readout-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .readout-date {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+    .readout-mode {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .readout-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+      justify-content: center;
+    }
+    .readout-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+    }
+    .readout-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .readout-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .readout-val {
+      font-weight: 700;
+      color: var(--text);
+      text-align: right;
+    }
+    .readout-footer {
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
 
     .insights-grid {
       display: grid;
@@ -331,15 +423,24 @@
   <div class="charts-stack">
     <div class="card">
       <h2>Total Portfolio Composition (€ — Converted @ BNR)</h2>
-      <div class="chart-box"><canvas id="totalChart"></canvas></div>
+      <div class="chart-split">
+        <div class="chart-box"><canvas id="totalChart"></canvas></div>
+        <aside class="right-readout" id="totalReadout"></aside>
+      </div>
     </div>
     <div class="card">
       <h2>Investments: Market Value vs. Invested Principal (€ — Converted @ BNR)</h2>
-      <div class="chart-box"><canvas id="invChart"></canvas></div>
+      <div class="chart-split">
+        <div class="chart-box"><canvas id="invChart"></canvas></div>
+        <aside class="right-readout" id="invReadout"></aside>
+      </div>
     </div>
     <div class="card">
       <h2>Cumulative ROI % by Fund (Gain / Cost Basis)</h2>
-      <div class="chart-box"><canvas id="roiChart"></canvas></div>
+      <div class="chart-split">
+        <div class="chart-box"><canvas id="roiChart"></canvas></div>
+        <aside class="right-readout" id="roiReadout"></aside>
+      </div>
     </div>
   </div>
 
@@ -540,6 +641,13 @@ let EUR_RATE = 1 / BNR_EUR_RON;
 let historyCollapsed = false;
 
 let gainTaxMode = "gross";
+
+// Selected tapped index per chart (-1 means latest point in filteredEntries)
+const selectedChartIndex = {
+  total: -1,
+  inv: -1,
+  roi: -1
+};
 
 const kpiCurrencyMode = {
   grandTotal: "eur",
@@ -787,6 +895,105 @@ function calcMetrics(row) {
   return { invPrincipal, invValue, invGain, invGainPct, rupTotal, grandTotal };
 }
 
+function resolveChartIndex(chartKey) {
+  if (!filteredEntries.length) return -1;
+  const raw = selectedChartIndex[chartKey];
+  if (raw === null || raw === undefined || raw < 0 || raw >= filteredEntries.length) {
+    return filteredEntries.length - 1;
+  }
+  return raw;
+}
+
+function resetChartTap(chartKey) {
+  selectedChartIndex[chartKey] = -1;
+  updateChartReadouts();
+}
+
+function renderSingleReadout(chartKey, containerId, idx) {
+  const el = document.getElementById(containerId);
+  if (!el || !filteredEntries.length) return;
+  const safeIdx = Math.max(0, Math.min(filteredEntries.length - 1, idx));
+  const row = filteredEntries[safeIdx];
+  const m = calcMetrics(row);
+  const isLatest = safeIdx === filteredEntries.length - 1;
+  const modeBadgeText = isLatest ? "Latest" : "Tapped";
+
+  let items = [];
+  if (chartKey === "total") {
+    items = [
+      { name: "Grand Total", color: "#0284c7", val: fmtEur(m.grandTotal) },
+      { name: "Round-Ups Total", color: "#8b5cf6", val: fmtEur(m.rupTotal) },
+      { name: "Investments Value", color: "#10b981", val: fmtEur(m.invValue) }
+    ];
+  } else if (chartKey === "inv") {
+    items = [
+      { name: "Market Value", color: "#10b981", val: fmtEur(m.invValue) },
+      { name: "Invested Principal", color: "#f59e0b", val: fmtEur(m.invPrincipal) },
+      { name: "Unrealized Gain", color: m.invGain >= 0 ? "#10b981" : "#f43f5e", val: fmtEurSigned(m.invGain, true), cls: m.invGain >= 0 ? "pos" : "neg" }
+    ];
+  } else if (chartKey === "roi") {
+    const rRotx = (row.inv_rotx && row.val_rotx !== null) ? (((row.val_rotx - row.inv_rotx) / row.inv_rotx) * 100) : null;
+    const rMax = (row.inv_btmax && row.val_btmax !== null) ? (((row.val_btmax - row.inv_btmax) / row.inv_btmax) * 100) : null;
+    const rTrade = (row.inv_bttrade && row.val_bttrade !== null) ? (((row.val_bttrade - row.inv_bttrade) / row.inv_bttrade) * 100) : null;
+    const fmtR = v => v === null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+    items = [
+      { name: "BT Maxim ROI", color: "#10b981", val: fmtR(rMax), cls: rMax === null ? "" : (rMax >= 0 ? "pos" : "neg") },
+      { name: "BT ROTX ROI", color: "#0284c7", val: fmtR(rRotx), cls: rRotx === null ? "" : (rRotx >= 0 ? "pos" : "neg") },
+      { name: "BT Trade ROI", color: "#f59e0b", val: fmtR(rTrade), cls: rTrade === null ? "" : (rTrade >= 0 ? "pos" : "neg") }
+    ];
+  }
+
+  el.innerHTML = `
+    <div class="readout-header">
+      <span class="readout-date">${row.date}</span>
+      <span class="readout-mode">${modeBadgeText}</span>
+    </div>
+    <div class="readout-rows">
+      ${items.map(it => `
+        <div class="readout-row">
+          <span class="readout-name"><span class="readout-swatch" style="background:${it.color};"></span>${it.name}</span>
+          <span class="readout-val ${it.cls || ""}">${it.val}</span>
+        </div>
+      `).join("")}
+    </div>
+    <div class="readout-footer">
+      <span>Tap chart to inspect</span>
+      ${!isLatest ? `<button type="button" class="mini-pill" onclick="resetChartTap('${chartKey}')">Latest</button>` : `<span>Point ${safeIdx + 1}/${filteredEntries.length}</span>`}
+    </div>
+  `;
+}
+
+function updateChartReadouts() {
+  renderSingleReadout("total", "totalReadout", resolveChartIndex("total"));
+  renderSingleReadout("inv", "invReadout", resolveChartIndex("inv"));
+  renderSingleReadout("roi", "roiReadout", resolveChartIndex("roi"));
+}
+
+function handleChartTap(chartKey, chartInstance, event) {
+  if (!chartInstance || !filteredEntries.length) return;
+  const elements = chartInstance.getElementsAtEventForMode(
+    event,
+    "index",
+    { intersect: false },
+    false
+  );
+  if (elements && elements.length > 0) {
+    selectedChartIndex[chartKey] = elements[0].index;
+    updateChartReadouts();
+    return;
+  }
+  const canvasPosition = Chart.helpers.getRelativePosition(event, chartInstance);
+  const xScale = chartInstance.scales.x;
+  if (xScale) {
+    const idx = xScale.getValueForPixel(canvasPosition.x);
+    if (typeof idx === "number" && !isNaN(idx)) {
+      const clamped = Math.max(0, Math.min(filteredEntries.length - 1, Math.round(idx)));
+      selectedChartIndex[chartKey] = clamped;
+      updateChartReadouts();
+    }
+  }
+}
+
 function setQuickRange(range) {
   document.querySelectorAll(".zoom-btn").forEach(btn => {
     btn.classList.toggle("active-pill", btn.dataset.range === String(range));
@@ -808,6 +1015,9 @@ function setQuickRange(range) {
   }
   document.getElementById("zoomStart").value = zoomStart;
   document.getElementById("zoomEnd").value = zoomEnd;
+  selectedChartIndex.total = -1;
+  selectedChartIndex.inv = -1;
+  selectedChartIndex.roi = -1;
   applyFilterAndRender();
 }
 
@@ -815,6 +1025,9 @@ function applyCustomZoom() {
   document.querySelectorAll(".zoom-btn").forEach(btn => btn.classList.remove("active-pill"));
   zoomStart = document.getElementById("zoomStart").value;
   zoomEnd = document.getElementById("zoomEnd").value;
+  selectedChartIndex.total = -1;
+  selectedChartIndex.inv = -1;
+  selectedChartIndex.roi = -1;
   applyFilterAndRender();
 }
 
@@ -844,6 +1057,7 @@ function renderAll() {
   renderAllocationAndInsights();
   renderTable();
   renderCharts();
+  updateChartReadouts();
 }
 
 function renderKpis() {
@@ -1040,13 +1254,17 @@ function renderCharts() {
   const roiBtMax = filteredEntries.map(e => (e.inv_btmax && e.val_btmax !== null) ? Number((((e.val_btmax - e.inv_btmax) / e.inv_btmax) * 100).toFixed(2)) : null);
   const roiBtTrade = filteredEntries.map(e => (e.inv_bttrade && e.val_bttrade !== null) ? Number((((e.val_bttrade - e.inv_bttrade) / e.inv_bttrade) * 100).toFixed(2)) : null);
 
-  const ptRadius = filteredEntries.length <= 35 ? 3 : 1.5;
+  const ptRadius = filteredEntries.length <= 35 ? 3.5 : 2;
 
   const commonOptions = {
     responsive: true,
     maintainAspectRatio: false,
+    events: ["click", "touchstart", "touchend"],
     interaction: { mode: "index", intersect: false },
-    plugins: { legend: { labels: { color: c.text } } },
+    plugins: {
+      legend: { labels: { color: c.text } },
+      tooltip: { enabled: false }
+    },
     scales: {
       x: { ticks: { color: c.muted, maxTicksLimit: 10 }, grid: { color: "transparent" } },
       y: {
@@ -1060,7 +1278,8 @@ function renderCharts() {
   };
 
   if (totalChartInstance) totalChartInstance.destroy();
-  totalChartInstance = new Chart(document.getElementById("totalChart"), {
+  const totalCanvas = document.getElementById("totalChart");
+  totalChartInstance = new Chart(totalCanvas, {
     type: "line",
     data: {
       labels,
@@ -1090,11 +1309,15 @@ function renderCharts() {
         }
       ]
     },
-    options: commonOptions
+    options: {
+      ...commonOptions,
+      onClick: (event, _elements, chart) => handleChartTap("total", chart, event)
+    }
   });
 
   if (invChartInstance) invChartInstance.destroy();
-  invChartInstance = new Chart(document.getElementById("invChart"), {
+  const invCanvas = document.getElementById("invChart");
+  invChartInstance = new Chart(invCanvas, {
     type: "line",
     data: {
       labels,
@@ -1118,11 +1341,15 @@ function renderCharts() {
         }
       ]
     },
-    options: commonOptions
+    options: {
+      ...commonOptions,
+      onClick: (event, _elements, chart) => handleChartTap("inv", chart, event)
+    }
   });
 
   if (roiChartInstance) roiChartInstance.destroy();
-  roiChartInstance = new Chart(document.getElementById("roiChart"), {
+  const roiCanvas = document.getElementById("roiChart");
+  roiChartInstance = new Chart(roiCanvas, {
     type: "line",
     data: {
       labels,
@@ -1152,6 +1379,7 @@ function renderCharts() {
     },
     options: {
       ...commonOptions,
+      onClick: (event, _elements, chart) => handleChartTap("roi", chart, event),
       scales: {
         x: { ticks: { color: c.muted, maxTicksLimit: 10 }, grid: { color: "transparent" } },
         y: {
