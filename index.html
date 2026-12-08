@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BT Portfolio & Round-Up Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #263348;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --accent-bright: #38bdf8;
+      --green: #10b981;
+      --red: #f43f5e;
+      --amber: #f59e0b;
+      --purple: #8b5cf6;
+      --grid-line: #334155;
+      --chart-text: #cbd5e1;
+      --hover-row: rgba(56, 189, 248, 0.08);
+    }
+    body.light-theme {
+      --bg: #ffffff;
+      --card: #f8fafc;
+      --card-alt: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-bright: #0284c7;
+      --green: #059669;
+      --red: #e11d48;
+      --amber: #d97706;
+      --purple: #7c3aed;
+      --grid-line: #e2e8f0;
+      --chart-text: #334155;
+      --hover-row: rgba(2, 132, 199, 0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 16px;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--card-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent-bright); color: var(--accent-bright); }
+    button.primary { background: var(--accent-bright); color: #ffffff; border-color: var(--accent-bright); }
+    body:not(.light-theme) button.primary { color: #0f172a; }
+    button.primary:hover { opacity: 0.9; }
+    button.danger:hover { border-color: var(--red); color: var(--red); }
+    button.active-pill { background: var(--accent-bright); color: #ffffff; border-color: var(--accent-bright); }
+    body:not(.light-theme) button.active-pill { color: #0f172a; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi.tappable {
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+    }
+    .kpi.tappable:hover {
+      border-color: var(--accent-bright);
+      background: var(--card-alt);
+    }
+    .kpi.tappable:active {
+      transform: scale(0.99);
+    }
+    .kpi-label { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-value { font-size: 1.38rem; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    /* Date Zoom Bar (positioned just above the graphs) */
+    .zoom-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .zoom-presets, .zoom-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .zoom-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-right: 4px; }
+    .zoom-custom input[type="date"] {
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      width: auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 0.98rem;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .charts-stack { display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
+    .charts-stack .card { margin-bottom: 0; }
+    .chart-box { position: relative; height: 265px; width: 100%; }
+
+    .table-wrap { overflow-x: auto; max-height: 420px; border-radius: 8px; border: 1px solid var(--border); }
+    table.main-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    table.main-table th, table.main-table td { padding: 9px 11px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    table.main-table th:first-child, table.main-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+    table.main-table th { background: var(--card-alt); color: var(--muted); font-weight: 600; position: sticky; top: 0; z-index: 2; }
+    table.main-table tr:hover td { background: var(--hover-row); }
+    .del-btn { padding: 3px 8px; font-size: 0.74rem; }
+
+    /* Bottom Entry & Holdings Grid */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 900px) {
+      .bottom-grid { grid-template-columns: 1.35fr 1fr; }
+    }
+    .bottom-grid .card { margin-bottom: 0; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .form-grid { grid-template-columns: repeat(3, 1fr); }
+      .form-group.span-all { grid-column: span 3; }
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.span-all { grid-column: 1 / -1; }
+    label { font-size: 0.77rem; color: var(--muted); font-weight: 500; }
+    input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.88rem;
+      width: 100%;
+    }
+    input:focus { outline: none; border-color: var(--accent-bright); }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
+    #statusMsg { font-size: 0.82rem; color: var(--green); margin-top: 8px; min-height: 18px; }
+
+    .mini-table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    .mini-table th, .mini-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; position: static; background: transparent; }
+    .mini-table th:first-child, .mini-table td:first-child { text-align: left; }
+    .mini-table th { color: var(--muted); font-weight: 600; }
+  </style>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BT Tracker" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>BT Portfolio & Round-Up Tracker</h1>
+      <div class="subtitle" id="dateRangeLabel">Loading 139 snapshots...</div>
+    </div>
+    <div class="toolbar">
+      <button id="themeToggleBtn" onclick="toggleTheme()">☀️ White Theme</button>
+      <button onclick="exportJSON()">Backup JSON</button>
+      <button onclick="document.getElementById('importFile').click()">Restore JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+      <button onclick="exportCSV()">Export CSV</button>
+      <button class="danger" onclick="resetToBaseline()">Reset Baseline</button>
+    </div>
+  </header>
+
+  <!-- Top KPI Cards -->
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <!-- Date Zoom Controls (Directly Above the Graphs) -->
+  <div class="zoom-bar">
+    <div class="zoom-presets">
+      <span class="zoom-label">Zoom Dates:</span>
+      <button class="zoom-btn" data-range="7" onclick="setQuickRange(7)">Last 7D</button>
+      <button class="zoom-btn" data-range="30" onclick="setQuickRange(30)">Last 30D</button>
+      <button class="zoom-btn" data-range="90" onclick="setQuickRange(90)">Last 3M</button>
+      <button class="zoom-btn" data-range="180" onclick="setQuickRange(180)">Last 6M</button>
+      <button class="zoom-btn active-pill" data-range="ytd" onclick="setQuickRange('ytd')">YTD</button>
+    </div>
+    <div class="zoom-custom">
+      <span class="zoom-label">From:</span>
+      <input type="date" id="zoomStart" onchange="applyCustomZoom()" />
+      <span class="zoom-label">To:</span>
+      <input type="date" id="zoomEnd" onchange="applyCustomZoom()" />
+      <button onclick="setQuickRange('ytd')">Reset Zoom</button>
+    </div>
+  </div>
+
+  <!-- Graphs -->
+  <div class="charts-stack">
+    <div class="card">
+      <h2>Total Portfolio Composition (€ — Converted @ BNR)</h2>
+      <div class="chart-box"><canvas id="totalChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Investments: Market Value vs. Invested Principal (€ — Converted @ BNR)</h2>
+      <div class="chart-box"><canvas id="invChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Cumulative ROI % by Fund (Gain / Cost Basis)</h2>
+      <div class="chart-box"><canvas id="roiChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Daily History Log -->
+  <div class="card">
+    <h2>
+      <span>Daily History Log (Newest First)</span>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="subtitle" id="rowCountLabel"></span>
+        <button type="button" id="historyCollapseBtn" onclick="toggleHistoryCollapse()" style="padding:4px 10px;font-size:0.75rem;">Collapse Log</button>
+      </div>
+    </h2>
+    <div id="historyCollapsibleBody">
+    <div class="table-wrap">
+      <table class="main-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Grand Total</th>
+            <th>Inv. Value</th>
+            <th>Inv. Principal</th>
+            <th>Inv. Gain/Loss</th>
+            <th>ROTX Val (ROI)</th>
+            <th>BT Maxim Val (ROI)</th>
+            <th>BT Trade Val (ROI)</th>
+            <th>R-Up Irina</th>
+            <th>R-Up Petru</th>
+            <th>R-Up Total</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    </div>
+  </div>
+
+  <!-- Log / Update Daily Snapshot (At the Very End) -->
+  <div class="bottom-grid">
+    <div class="card">
+      <h2>
+        <span>Log / Update Daily Snapshot</span>
+        <button type="button" onclick="prefillLatest()" style="padding:4px 8px;font-size:0.74rem;">Copy Latest Values</button>
+      </h2>
+      <form id="entryForm" onsubmit="saveEntry(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="f_date">Date</label>
+            <input type="date" id="f_date" required />
+          </div>
+          <div class="form-group">
+            <label for="f_val_btmax">On Hand BT Maxim (RON)</label>
+            <input type="number" step="0.01" id="f_val_btmax" required />
+          </div>
+          <div class="form-group">
+            <label for="f_val_rotx">On Hand ROTX (RON)</label>
+            <input type="number" step="0.01" id="f_val_rotx" required />
+          </div>
+          <div class="form-group">
+            <label for="f_rup_petru">Petru Round-Up (RON)</label>
+            <input type="number" step="0.01" id="f_rup_petru" />
+          </div>
+          <div class="form-group">
+            <label for="f_rup_irina">Irina Round-Up (RON)</label>
+            <input type="number" step="0.01" id="f_rup_irina" />
+          </div>
+          <div class="form-group">
+            <label for="f_val_bttrade">BT Trade (RON)</label>
+            <input type="number" step="0.01" id="f_val_bttrade" />
+          </div>
+          <div class="form-group span-all">
+            <button type="submit" class="primary" style="width:100%;margin-top:4px;">Save Daily Entry</button>
+          </div>
+        </div>
+        <div class="hint">Only enter the 5 current values above. Invested principal (cost basis) carries over automatically from your prior snapshot unless edited via JSON/CSV.</div>
+        <div id="statusMsg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>BT Trade BVB Spot Breakdown (07.12.2026 Close)</h2>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Qty</th>
+            <th>Avg Price</th>
+            <th>Close Price</th>
+            <th>Cost (RON)</th>
+            <th>Value (RON)</th>
+            <th>Gain</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>BTBETRETF</strong></td>
+            <td>203</td>
+            <td>11.6056</td>
+            <td>11.8800</td>
+            <td>2,355.94</td>
+            <td>2,411.64</td>
+            <td class="pos">+55.70</td>
+          </tr>
+          <tr>
+            <td><strong>SNG</strong></td>
+            <td>28</td>
+            <td>17.3118</td>
+            <td>18.1200</td>
+            <td>484.73</td>
+            <td>507.36</td>
+            <td class="pos">+22.63</td>
+          </tr>
+          <tr>
+            <td><strong>SNP</strong></td>
+            <td>391</td>
+            <td>1.3195</td>
+            <td>1.3300</td>
+            <td>515.93</td>
+            <td>520.03</td>
+            <td class="pos">+4.10</td>
+          </tr>
+          <tr>
+            <td><strong>Total (+1.40 Cash)</strong></td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td><strong>3,356.60</strong></td>
+            <td><strong>3,439.03</strong></td>
+            <td class="pos"><strong>+82.43</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="hint" style="margin-top:10px;">Settled cash balance: <strong>1.40 RON</strong> • Total in account (cash + portfolio): <strong>3,440.43 RON</strong></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "bt_portfolio_tracker_v3_20261208";
+const THEME_KEY = "bt_portfolio_theme_v1";
+const BNR_EUR_RON = 5.3477; // BNR EUR/RON fixing (5.3477 RON per 1 EUR)
+const EUR_RATE = 1 / BNR_EUR_RON;
+let historyCollapsed = false;
+
+const kpiCurrencyMode = {
+  grandTotal: "eur",
+  invValue: "eur",
+  invGain: "eur",
+  rupTotal: "eur"
+};
+
+function fmtLei(ronVal, signed = false) {
+  if (ronVal === null || ronVal === undefined || isNaN(ronVal)) return "—";
+  const n = Number(ronVal);
+  const sign = signed ? (n >= 0 ? "+" : "-") : (n < 0 ? "-" : "");
+  const absFormatted = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}${absFormatted} lei`;
+}
+
+function fmtEurSigned(ronVal, signed = false) {
+  if (ronVal === null || ronVal === undefined || isNaN(ronVal)) return "—";
+  const eur = Number(ronVal) / BNR_EUR_RON;
+  const sign = signed ? (eur >= 0 ? "+" : "-") : (eur < 0 ? "-" : "");
+  const absFormatted = Math.abs(eur).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}€${absFormatted}`;
+}
+
+function toggleKpiCurrency(key) {
+  if (!(key in kpiCurrencyMode)) return;
+  kpiCurrencyMode[key] = kpiCurrencyMode[key] === "eur" ? "lei" : "eur";
+  renderKpis();
+}
+
+function fmtEur(ronVal) {
+  if (ronVal === null || ronVal === undefined || isNaN(ronVal)) return "—";
+  const eurVal = Number(ronVal) / BNR_EUR_RON;
+  return `€${eurVal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function fmtBoth(ronVal, signed = false) {
+  if (ronVal === null || ronVal === undefined || isNaN(ronVal)) return "—";
+  const n = Number(ronVal);
+  const sign = signed && n >= 0 ? "+" : (n < 0 ? "-" : "");
+  const absRon = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const absEur = (Math.abs(n) / BNR_EUR_RON).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sign}€${absEur} <span class="subtitle">(${sign}${absRon} RON)</span>`;
+}
+
+function toggleHistoryCollapse() {
+  historyCollapsed = !historyCollapsed;
+  const bodyEl = document.getElementById("historyCollapsibleBody");
+  const btnEl = document.getElementById("historyCollapseBtn");
+  if (bodyEl) bodyEl.style.display = historyCollapsed ? "none" : "";
+  if (btnEl) btnEl.textContent = historyCollapsed ? "Expand Log" : "Collapse Log";
+}
+
+const INITIAL_DATA = [{"date":"2026-02-16","inv_rotx":7350.0,"val_rotx":6397.72,"inv_btmax":1200.0,"val_btmax":1456.72,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-17","inv_rotx":7700.0,"val_rotx":6778.63,"inv_btmax":1200.0,"val_btmax":1460.54,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-18","inv_rotx":7700.0,"val_rotx":6831.37,"inv_btmax":1200.0,"val_btmax":1471.09,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-19","inv_rotx":7700.0,"val_rotx":6883.5,"inv_btmax":1200.0,"val_btmax":1483.39,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-03-03","inv_rotx":8050.0,"val_rotx":6996.37,"inv_btmax":1350.0,"val_btmax":1549.38,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-04","inv_rotx":8050.0,"val_rotx":7053.97,"inv_btmax":1350.0,"val_btmax":1555.04,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-05","inv_rotx":8050.0,"val_rotx":7037.38,"inv_btmax":1350.0,"val_btmax":1549.53,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-07","inv_rotx":8050.0,"val_rotx":7035.71,"inv_btmax":1500.0,"val_btmax":1700.38,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-08","inv_rotx":8050.0,"val_rotx":7112.97,"inv_btmax":1500.0,"val_btmax":1710.42,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-09","inv_rotx":8400.0,"val_rotx":7514.65,"inv_btmax":1500.0,"val_btmax":1737.54,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-14","inv_rotx":8400.0,"val_rotx":7520.72,"inv_btmax":1500.0,"val_btmax":1736.13,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8463.33,"rup_petru":4315.73},{"date":"2026-04-15","inv_rotx":8400.0,"val_rotx":7557.13,"inv_btmax":1500.0,"val_btmax":1751.05,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8463.33,"rup_petru":4332.86},{"date":"2026-04-16","inv_rotx":8400.0,"val_rotx":7633.04,"inv_btmax":1500.0,"val_btmax":1762.87,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8467.33,"rup_petru":4332.86},{"date":"2026-04-17","inv_rotx":8400.0,"val_rotx":7725.4,"inv_btmax":1500.0,"val_btmax":1776.3,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8539.66,"rup_petru":4342.62},{"date":"2026-04-24","inv_rotx":8400.0,"val_rotx":7637.35,"inv_btmax":1500.0,"val_btmax":1744.46,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8651.33,"rup_petru":4493.73},{"date":"2026-04-27","inv_rotx":8400.0,"val_rotx":7716.77,"inv_btmax":1500.0,"val_btmax":1758.58,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8651.33,"rup_petru":4493.73},{"date":"2026-05-06","inv_rotx":8400.0,"val_rotx":7538.65,"inv_btmax":1500.0,"val_btmax":1722.91,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8709.22,"rup_petru":4502.7},{"date":"2026-05-11","inv_rotx":8750.0,"val_rotx":8172.73,"inv_btmax":1650.0,"val_btmax":1928.72,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8783.6,"rup_petru":4549.05},{"date":"2026-05-13","inv_rotx":8750.0,"val_rotx":8262.51,"inv_btmax":1650.0,"val_btmax":1942.69,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8803.0,"rup_petru":4549.05},{"date":"2026-05-14","inv_rotx":8750.0,"val_rotx":8303.38,"inv_btmax":1650.0,"val_btmax":1945.82,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8803.0,"rup_petru":4549.05},{"date":"2026-05-15","inv_rotx":8750.0,"val_rotx":8341.29,"inv_btmax":1650.0,"val_btmax":1956.62,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8808.02,"rup_petru":4549.05},{"date":"2026-05-18","inv_rotx":8750.0,"val_rotx":8436.42,"inv_btmax":1650.0,"val_btmax":1963.16,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8844.1,"rup_petru":4549.05},{"date":"2026-05-20","inv_rotx":8750.0,"val_rotx":8472.78,"inv_btmax":1650.0,"val_btmax":1979.81,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8933.32,"rup_petru":4559.15},{"date":"2026-05-21","inv_rotx":8750.0,"val_rotx":8487.86,"inv_btmax":1650.0,"val_btmax":1991.07,"inv_bttrade":null,"val_bttrade":148.96,"rup_irina":8940.14,"rup_petru":4559.15},{"date":"2026-05-22","inv_rotx":8750.0,"val_rotx":8523.66,"inv_btmax":1650.0,"val_btmax":1996.37,"inv_bttrade":null,"val_bttrade":150.08,"rup_irina":8999.21,"rup_petru":4559.15},{"date":"2026-05-25","inv_rotx":8750.0,"val_rotx":8479.83,"inv_btmax":1650.0,"val_btmax":1984.7,"inv_bttrade":null,"val_bttrade":148.06,"rup_irina":9013.71,"rup_petru":4559.15},{"date":"2026-05-27","inv_rotx":8750.0,"val_rotx":8475.46,"inv_btmax":1650.0,"val_btmax":1998.81,"inv_bttrade":null,"val_bttrade":147.84,"rup_irina":9040.45,"rup_petru":4559.15},{"date":"2026-05-28","inv_rotx":8750.0,"val_rotx":8498.43,"inv_btmax":1650.0,"val_btmax":2011.73,"inv_bttrade":null,"val_bttrade":146.16,"rup_irina":9064.32,"rup_petru":4559.15},{"date":"2026-05-29","inv_rotx":8750.0,"val_rotx":8390.05,"inv_btmax":1650.0,"val_btmax":1993.56,"inv_bttrade":null,"val_bttrade":147.62,"rup_irina":9096.42,"rup_petru":4599.65},{"date":"2026-06-03","inv_rotx":8750.0,"val_rotx":8346.93,"inv_btmax":1650.0,"val_btmax":1984.38,"inv_bttrade":null,"val_bttrade":145.46,"rup_irina":9104.24,"rup_petru":4615.91},{"date":"2026-06-05","inv_rotx":8750.0,"val_rotx":8322.26,"inv_btmax":1650.0,"val_btmax":1980.14,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9163.92,"rup_petru":4637.51},{"date":"2026-06-08","inv_rotx":9100.0,"val_rotx":8722.58,"inv_btmax":1800.0,"val_btmax":2138.58,"inv_bttrade":null,"val_bttrade":302.53,"rup_irina":9178.28,"rup_petru":4637.51},{"date":"2026-06-09","inv_rotx":9100.0,"val_rotx":8720.23,"inv_btmax":1800.0,"val_btmax":2135.25,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9178.28,"rup_petru":4652.51},{"date":"2026-06-11","inv_rotx":9100.0,"val_rotx":8707.01,"inv_btmax":1800.0,"val_btmax":2141.25,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9186.89,"rup_petru":4652.51},{"date":"2026-06-12","inv_rotx":9100.0,"val_rotx":8750.03,"inv_btmax":1800.0,"val_btmax":2153.45,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9197.39,"rup_petru":4787.69},{"date":"2026-06-15","inv_rotx":9100.0,"val_rotx":8803.63,"inv_btmax":1800.0,"val_btmax":2169.42,"inv_bttrade":null,"val_bttrade":306.82,"rup_irina":9210.87,"rup_petru":4787.69},{"date":"2026-06-16","inv_rotx":9100.0,"val_rotx":8803.48,"inv_btmax":1800.0,"val_btmax":2176.37,"inv_bttrade":null,"val_bttrade":306.47,"rup_irina":9210.87,"rup_petru":4787.69},{"date":"2026-06-17","inv_rotx":9100.0,"val_rotx":8806.71,"inv_btmax":1800.0,"val_btmax":2185.74,"inv_bttrade":null,"val_bttrade":309.6,"rup_irina":9241.91,"rup_petru":4787.69},{"date":"2026-06-18","inv_rotx":9100.0,"val_rotx":8909.05,"inv_btmax":1800.0,"val_btmax":2204.14,"inv_bttrade":null,"val_bttrade":312.04,"rup_irina":9267.69,"rup_petru":4787.69},{"date":"2026-06-19","inv_rotx":9100.0,"val_rotx":8998.32,"inv_btmax":1800.0,"val_btmax":2220.9,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9337.06,"rup_petru":4798.46},{"date":"2026-06-22","inv_rotx":9100.0,"val_rotx":8945.9,"inv_btmax":1800.0,"val_btmax":2213.61,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9359.88,"rup_petru":4798.46},{"date":"2026-06-23","inv_rotx":9100.0,"val_rotx":9004.78,"inv_btmax":1800.0,"val_btmax":2219.96,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9386.0,"rup_petru":4798.46},{"date":"2026-06-24","inv_rotx":9100.0,"val_rotx":9045.01,"inv_btmax":1800.0,"val_btmax":2223.73,"inv_bttrade":null,"val_bttrade":313.49,"rup_irina":9403.78,"rup_petru":4798.46},{"date":"2026-06-25","inv_rotx":9100.0,"val_rotx":9062.48,"inv_btmax":1800.0,"val_btmax":2227.65,"inv_bttrade":null,"val_bttrade":321.84,"rup_irina":9422.19,"rup_petru":4798.46},{"date":"2026-06-26","inv_rotx":9100.0,"val_rotx":9279.93,"inv_btmax":1800.0,"val_btmax":2265.44,"inv_bttrade":null,"val_bttrade":323.29,"rup_irina":9439.05,"rup_petru":4798.46},{"date":"2026-06-29","inv_rotx":9100.0,"val_rotx":9269.8,"inv_btmax":1800.0,"val_btmax":2268.52,"inv_bttrade":null,"val_bttrade":324.57,"rup_irina":9440.38,"rup_petru":4798.46},{"date":"2026-06-30","inv_rotx":9100.0,"val_rotx":9296.82,"inv_btmax":1800.0,"val_btmax":2274.57,"inv_bttrade":null,"val_bttrade":328.98,"rup_irina":9482.03,"rup_petru":4798.46},{"date":"2026-07-01","inv_rotx":9100.0,"val_rotx":9434.1,"inv_btmax":1800.0,"val_btmax":2308.69,"inv_bttrade":null,"val_bttrade":336.11,"rup_irina":9519.73,"rup_petru":4798.46},{"date":"2026-07-02","inv_rotx":9100.0,"val_rotx":9602.22,"inv_btmax":1800.0,"val_btmax":2329.87,"inv_bttrade":null,"val_bttrade":344.93,"rup_irina":9524.14,"rup_petru":4798.46},{"date":"2026-07-03","inv_rotx":9100.0,"val_rotx":9822.02,"inv_btmax":1800.0,"val_btmax":2374.7,"inv_bttrade":null,"val_bttrade":344.93,"rup_irina":9549.02,"rup_petru":4798.46},{"date":"2026-07-06","inv_rotx":9100.0,"val_rotx":9862.84,"inv_btmax":1800.0,"val_btmax":2382.93,"inv_bttrade":null,"val_bttrade":502.24,"rup_irina":9569.05,"rup_petru":4798.46},{"date":"2026-07-07","inv_rotx":9450.0,"val_rotx":10217.68,"inv_btmax":1950.0,"val_btmax":2535.02,"inv_bttrade":null,"val_bttrade":496.86,"rup_irina":9571.65,"rup_petru":4798.46},{"date":"2026-07-09","inv_rotx":9450.0,"val_rotx":10123.12,"inv_btmax":1950.0,"val_btmax":2526.21,"inv_bttrade":null,"val_bttrade":491.06,"rup_irina":9591.81,"rup_petru":4798.46},{"date":"2026-07-10","inv_rotx":9450.0,"val_rotx":10199.29,"inv_btmax":1950.0,"val_btmax":2539.92,"inv_bttrade":null,"val_bttrade":504.67,"rup_irina":9617.78,"rup_petru":4798.46},{"date":"2026-07-13","inv_rotx":9450.0,"val_rotx":10333.08,"inv_btmax":1950.0,"val_btmax":2569.28,"inv_bttrade":null,"val_bttrade":500.64,"rup_irina":9629.4,"rup_petru":4798.46},{"date":"2026-07-14","inv_rotx":9450.0,"val_rotx":10214.95,"inv_btmax":1950.0,"val_btmax":2552.99,"inv_bttrade":null,"val_bttrade":499.13,"rup_irina":9629.4,"rup_petru":4798.46},{"date":"2026-07-15","inv_rotx":9450.0,"val_rotx":10121.29,"inv_btmax":1950.0,"val_btmax":2543.19,"inv_bttrade":null,"val_bttrade":501.48,"rup_irina":9656.88,"rup_petru":4798.46},{"date":"2026-07-16","inv_rotx":9450.0,"val_rotx":10251.89,"inv_btmax":1950.0,"val_btmax":2570.23,"inv_bttrade":null,"val_bttrade":513.66,"rup_irina":9656.89,"rup_petru":4798.46},{"date":"2026-07-17","inv_rotx":9450.0,"val_rotx":10471.13,"inv_btmax":1950.0,"val_btmax":2613.14,"inv_bttrade":null,"val_bttrade":512.82,"rup_irina":9701.0,"rup_petru":4809.26},{"date":"2026-07-20","inv_rotx":9450.0,"val_rotx":10426.12,"inv_btmax":1950.0,"val_btmax":2612.93,"inv_bttrade":null,"val_bttrade":513.58,"rup_irina":9733.9,"rup_petru":4809.26},{"date":"2026-07-21","inv_rotx":9450.0,"val_rotx":10448.32,"inv_btmax":1950.0,"val_btmax":2611.03,"inv_bttrade":null,"val_bttrade":523.82,"rup_irina":9735.94,"rup_petru":4809.26},{"date":"2026-07-22","inv_rotx":9450.0,"val_rotx":10656.76,"inv_btmax":1950.0,"val_btmax":2647.09,"inv_bttrade":null,"val_bttrade":530.88,"rup_irina":9766.12,"rup_petru":4809.26},{"date":"2026-07-23","inv_rotx":9450.0,"val_rotx":10760.15,"inv_btmax":1950.0,"val_btmax":2659.43,"inv_bttrade":null,"val_bttrade":531.55,"rup_irina":9772.26,"rup_petru":4809.26},{"date":"2026-07-24","inv_rotx":9450.0,"val_rotx":10789.49,"inv_btmax":1950.0,"val_btmax":2671.92,"inv_bttrade":454.42,"val_bttrade":528.53,"rup_irina":9790.36,"rup_petru":4827.29},{"date":"2026-07-27","inv_rotx":9450.0,"val_rotx":10704.65,"inv_btmax":1950.0,"val_btmax":2665.01,"inv_bttrade":454.42,"val_bttrade":530.04,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-28","inv_rotx":9450.0,"val_rotx":10740.84,"inv_btmax":1950.0,"val_btmax":2676.45,"inv_bttrade":454.42,"val_bttrade":533.32,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-29","inv_rotx":9450.0,"val_rotx":10824.0,"inv_btmax":1950.0,"val_btmax":2699.65,"inv_bttrade":454.42,"val_bttrade":530.46,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-30","inv_rotx":9450.0,"val_rotx":10782.49,"inv_btmax":1950.0,"val_btmax":2690.84,"inv_bttrade":454.42,"val_bttrade":525.42,"rup_irina":9860.42,"rup_petru":4827.29},{"date":"2026-07-31","inv_rotx":9450.0,"val_rotx":10708.61,"inv_btmax":1950.0,"val_btmax":2669.23,"inv_bttrade":454.42,"val_bttrade":530.04,"rup_irina":9871.52,"rup_petru":4827.29},{"date":"2026-08-03","inv_rotx":9450.0,"val_rotx":10761.51,"inv_btmax":1950.0,"val_btmax":2678.4,"inv_bttrade":454.42,"val_bttrade":534.58,"rup_irina":9880.72,"rup_petru":4861.46},{"date":"2026-08-04","inv_rotx":9450.0,"val_rotx":10832.36,"inv_btmax":1950.0,"val_btmax":2704.76,"inv_bttrade":454.42,"val_bttrade":533.23,"rup_irina":9893.76,"rup_petru":4865.21},{"date":"2026-08-05","inv_rotx":9450.0,"val_rotx":10780.67,"inv_btmax":1950.0,"val_btmax":2713.56,"inv_bttrade":454.42,"val_bttrade":529.2,"rup_irina":9903.54,"rup_petru":4865.21},{"date":"2026-08-10","inv_rotx":9450.0,"val_rotx":10566.3,"inv_btmax":1950.0,"val_btmax":2674.71,"inv_bttrade":604.71,"val_bttrade":679.32,"rup_irina":9906.54,"rup_petru":4919.91},{"date":"2026-08-11","inv_rotx":9800.0,"val_rotx":11037.02,"inv_btmax":2100.0,"val_btmax":2857.18,"inv_bttrade":604.71,"val_bttrade":676.94,"rup_irina":9916.42,"rup_petru":4919.81},{"date":"2026-08-12","inv_rotx":9800.0,"val_rotx":10977.19,"inv_btmax":2100.0,"val_btmax":2841.83,"inv_bttrade":604.71,"val_bttrade":681.16,"rup_irina":9946.69,"rup_petru":4919.81},{"date":"2026-08-13","inv_rotx":9800.0,"val_rotx":11085.22,"inv_btmax":2100.0,"val_btmax":2859.47,"inv_bttrade":604.71,"val_bttrade":681.16,"rup_irina":9976.57,"rup_petru":4919.81},{"date":"2026-08-14","inv_rotx":9800.0,"val_rotx":11118.04,"inv_btmax":2100.0,"val_btmax":2858.08,"inv_bttrade":604.71,"val_bttrade":681.48,"rup_irina":9981.97,"rup_petru":4919.81},{"date":"2026-08-17","inv_rotx":9800.0,"val_rotx":11062.92,"inv_btmax":2100.0,"val_btmax":2840.99,"inv_bttrade":604.71,"val_bttrade":679.54,"rup_irina":9981.97,"rup_petru":4919.81},{"date":"2026-08-18","inv_rotx":9800.0,"val_rotx":11043.92,"inv_btmax":2100.0,"val_btmax":2846.78,"inv_bttrade":604.71,"val_bttrade":682.34,"rup_irina":9995.72,"rup_petru":4919.81},{"date":"2026-08-19","inv_rotx":9800.0,"val_rotx":11111.6,"inv_btmax":2100.0,"val_btmax":2865.59,"inv_bttrade":604.71,"val_bttrade":689.58,"rup_irina":10056.4,"rup_petru":4931.11},{"date":"2026-08-20","inv_rotx":9800.0,"val_rotx":11180.37,"inv_btmax":2100.0,"val_btmax":2873.49,"inv_bttrade":604.71,"val_bttrade":687.96,"rup_irina":10071.77,"rup_petru":4931.11},{"date":"2026-08-21","inv_rotx":9800.0,"val_rotx":11160.9,"inv_btmax":2100.0,"val_btmax":2874.32,"inv_bttrade":604.71,"val_bttrade":688.5,"rup_irina":10124.15,"rup_petru":4931.11},{"date":"2026-08-24","inv_rotx":9800.0,"val_rotx":11162.63,"inv_btmax":2100.0,"val_btmax":2879.27,"inv_bttrade":604.71,"val_bttrade":688.5,"rup_irina":10135.0,"rup_petru":4931.11},{"date":"2026-08-26","inv_rotx":9800.0,"val_rotx":11163.57,"inv_btmax":2100.0,"val_btmax":2890.96,"inv_bttrade":604.71,"val_bttrade":680.4,"rup_irina":10175.53,"rup_petru":4931.11},{"date":"2026-09-03","inv_rotx":9800.0,"val_rotx":10559.54,"inv_btmax":2100.0,"val_btmax":2783.52,"inv_bttrade":604.71,"val_bttrade":653.94,"rup_irina":10344.45,"rup_petru":4931.11},{"date":"2026-09-04","inv_rotx":9800.0,"val_rotx":10678.08,"inv_btmax":2100.0,"val_btmax":2801.05,"inv_bttrade":748.95,"val_bttrade":793.32,"rup_irina":10386.26,"rup_petru":4931.11},{"date":"2026-09-07","inv_rotx":10150.0,"val_rotx":10917.86,"inv_btmax":2250.0,"val_btmax":2938.14,"inv_bttrade":748.95,"val_bttrade":789.23,"rup_irina":10402.86,"rup_petru":4931.11},{"date":"2026-09-08","inv_rotx":10150.0,"val_rotx":10926.62,"inv_btmax":2250.0,"val_btmax":2934.27,"inv_bttrade":748.95,"val_bttrade":791.87,"rup_irina":10402.86,"rup_petru":4931.11},{"date":"2026-09-09","inv_rotx":10150.0,"val_rotx":10910.07,"inv_btmax":2250.0,"val_btmax":2931.81,"inv_bttrade":748.95,"val_bttrade":778.8,"rup_irina":10418.86,"rup_petru":4931.11},{"date":"2026-09-11","inv_rotx":10150.0,"val_rotx":10594.24,"inv_btmax":2250.0,"val_btmax":2850.14,"inv_bttrade":748.95,"val_bttrade":778.8,"rup_irina":10498.83,"rup_petru":4931.11},{"date":"2026-09-14","inv_rotx":10150.0,"val_rotx":10531.95,"inv_btmax":2250.0,"val_btmax":2840.93,"inv_bttrade":748.95,"val_bttrade":757.68,"rup_irina":10507.55,"rup_petru":4942.24},{"date":"2026-09-15","inv_rotx":10150.0,"val_rotx":10535.84,"inv_btmax":2250.0,"val_btmax":2833.96,"inv_bttrade":748.95,"val_bttrade":743.95,"rup_irina":10516.66,"rup_petru":4942.24},{"date":"2026-09-25","inv_rotx":10150.0,"val_rotx":10068.99,"inv_btmax":2250.0,"val_btmax":2682.4,"inv_bttrade":748.95,"val_bttrade":733.92,"rup_irina":10516.66,"rup_petru":5008.97},{"date":"2026-09-28","inv_rotx":10150.0,"val_rotx":10186.76,"inv_btmax":2250.0,"val_btmax":2713.24,"inv_bttrade":748.95,"val_bttrade":719.4,"rup_irina":11005.41,"rup_petru":5013.47},{"date":"2026-09-30","inv_rotx":10150.0,"val_rotx":9983.66,"inv_btmax":2250.0,"val_btmax":2669.44,"inv_bttrade":748.95,"val_bttrade":719.4,"rup_irina":11009.36,"rup_petru":5013.47},{"date":"2026-10-01","inv_rotx":10150.0,"val_rotx":9927.7,"inv_btmax":2250.0,"val_btmax":2653.61,"inv_bttrade":748.95,"val_bttrade":712.8,"rup_irina":11019.88,"rup_petru":5013.47},{"date":"2026-10-02","inv_rotx":10150.0,"val_rotx":10194.54,"inv_btmax":2250.0,"val_btmax":2693.72,"inv_bttrade":896.46,"val_bttrade":891.91,"rup_irina":11045.9,"rup_petru":5034.53},{"date":"2026-10-05","inv_rotx":10500.0,"val_rotx":10696.7,"inv_btmax":2400.0,"val_btmax":2901.41,"inv_bttrade":896.46,"val_bttrade":927.46,"rup_irina":11045.9,"rup_petru":5083.22},{"date":"2026-10-06","inv_rotx":10500.0,"val_rotx":11085.1,"inv_btmax":2400.0,"val_btmax":2993.53,"inv_bttrade":896.46,"val_bttrade":928.09,"rup_irina":11067.09,"rup_petru":5104.22},{"date":"2026-10-07","inv_rotx":10500.0,"val_rotx":11166.26,"inv_btmax":2400.0,"val_btmax":2998.1,"inv_bttrade":896.46,"val_bttrade":924.3,"rup_irina":11078.45,"rup_petru":5104.22},{"date":"2026-10-08","inv_rotx":10500.0,"val_rotx":11068.66,"inv_btmax":2400.0,"val_btmax":2970.84,"inv_bttrade":896.46,"val_bttrade":919.24,"rup_irina":11092.95,"rup_petru":5104.22},{"date":"2026-10-09","inv_rotx":10500.0,"val_rotx":11068.49,"inv_btmax":2400.0,"val_btmax":2968.55,"inv_bttrade":896.46,"val_bttrade":923.04,"rup_irina":11140.34,"rup_petru":5104.22},{"date":"2026-10-12","inv_rotx":10500.0,"val_rotx":11020.53,"inv_btmax":2400.0,"val_btmax":2967.87,"inv_bttrade":2192.94,"val_bttrade":2219.2,"rup_irina":11142.94,"rup_petru":5104.22},{"date":"2026-10-13","inv_rotx":10500.0,"val_rotx":10975.42,"inv_btmax":2400.0,"val_btmax":2958.53,"inv_bttrade":2192.94,"val_bttrade":2226.42,"rup_irina":11160.8,"rup_petru":5104.22},{"date":"2026-10-14","inv_rotx":10500.0,"val_rotx":11042.84,"inv_btmax":2400.0,"val_btmax":2971.95,"inv_bttrade":2192.94,"val_bttrade":2247.7,"rup_irina":11167.84,"rup_petru":5104.22},{"date":"2026-10-15","inv_rotx":10500.0,"val_rotx":11148.66,"inv_btmax":2400.0,"val_btmax":2987.22,"inv_bttrade":2192.94,"val_bttrade":2287.6,"rup_irina":11167.84,"rup_petru":5104.22},{"date":"2026-10-16","inv_rotx":10500.0,"val_rotx":11352.25,"inv_btmax":2400.0,"val_btmax":3019.56,"inv_bttrade":2192.94,"val_bttrade":2304.32,"rup_irina":11188.76,"rup_petru":5104.22},{"date":"2026-10-19","inv_rotx":10500.0,"val_rotx":11414.13,"inv_btmax":2400.0,"val_btmax":3040.39,"inv_bttrade":2192.94,"val_bttrade":2340.8,"rup_irina":11235.89,"rup_petru":5115.58},{"date":"2026-10-20","inv_rotx":10500.0,"val_rotx":11531.02,"inv_btmax":2400.0,"val_btmax":3066.36,"inv_bttrade":2192.94,"val_bttrade":2331.3,"rup_irina":11252.85,"rup_petru":5115.58},{"date":"2026-10-21","inv_rotx":10500.0,"val_rotx":11566.4,"inv_btmax":2400.0,"val_btmax":3081.75,"inv_bttrade":2192.94,"val_bttrade":2336.24,"rup_irina":11281.69,"rup_petru":5115.58},{"date":"2026-10-22","inv_rotx":10500.0,"val_rotx":11582.84,"inv_btmax":2400.0,"val_btmax":3084.41,"inv_bttrade":2192.94,"val_bttrade":2314.2,"rup_irina":11288.23,"rup_petru":5115.58},{"date":"2026-10-23","inv_rotx":10500.0,"val_rotx":11505.02,"inv_btmax":2400.0,"val_btmax":3069.2,"inv_bttrade":2192.94,"val_bttrade":2302.8,"rup_irina":11313.98,"rup_petru":5115.58},{"date":"2026-10-26","inv_rotx":10500.0,"val_rotx":11402.72,"inv_btmax":2400.0,"val_btmax":3045.15,"inv_bttrade":2192.94,"val_bttrade":2291.02,"rup_irina":11370.71,"rup_petru":5115.58},{"date":"2026-10-27","inv_rotx":10500.0,"val_rotx":11326.08,"inv_btmax":2400.0,"val_btmax":3020.73,"inv_bttrade":2192.94,"val_bttrade":2292.54,"rup_irina":11374.23,"rup_petru":5115.58},{"date":"2026-10-28","inv_rotx":10500.0,"val_rotx":11328.77,"inv_btmax":2400.0,"val_btmax":3017.89,"inv_bttrade":2192.94,"val_bttrade":2314.2,"rup_irina":11374.23,"rup_petru":5115.58},{"date":"2026-10-29","inv_rotx":10500.0,"val_rotx":11455.21,"inv_btmax":2400.0,"val_btmax":3033.03,"inv_bttrade":2192.94,"val_bttrade":2331.3,"rup_irina":11389.91,"rup_petru":5132.74},{"date":"2026-11-02","inv_rotx":10500.0,"val_rotx":11547.12,"inv_btmax":2400.0,"val_btmax":3048.43,"inv_bttrade":2192.94,"val_bttrade":2321.42,"rup_irina":11398.63,"rup_petru":5132.74},{"date":"2026-11-03","inv_rotx":10500.0,"val_rotx":11530.51,"inv_btmax":2400.0,"val_btmax":3049.79,"inv_bttrade":2192.94,"val_bttrade":2303.18,"rup_irina":11404.19,"rup_petru":5132.74},{"date":"2026-11-04","inv_rotx":10500.0,"val_rotx":11446.33,"inv_btmax":2400.0,"val_btmax":3028.33,"inv_bttrade":2192.94,"val_bttrade":2316.1,"rup_irina":11413.06,"rup_petru":5132.74},{"date":"2026-11-05","inv_rotx":10500.0,"val_rotx":11503.85,"inv_btmax":2400.0,"val_btmax":3044.53,"inv_bttrade":2350.06,"val_bttrade":2456.3,"rup_irina":11413.06,"rup_petru":5132.74},{"date":"2026-11-06","inv_rotx":10850.0,"val_rotx":11733.1,"inv_btmax":2550.0,"val_btmax":3177.28,"inv_bttrade":2350.06,"val_bttrade":2411.64,"rup_irina":11444.19,"rup_petru":5132.74},{"date":"2026-11-09","inv_rotx":10850.0,"val_rotx":11546.59,"inv_btmax":2550.0,"val_btmax":3150.81,"inv_bttrade":2350.06,"val_bttrade":2421.79,"rup_irina":11471.08,"rup_petru":5132.74},{"date":"2026-11-10","inv_rotx":10850.0,"val_rotx":11582.89,"inv_btmax":2550.0,"val_btmax":3171.83,"inv_bttrade":2350.06,"val_bttrade":2427.88,"rup_irina":11472.06,"rup_petru":5132.74},{"date":"2026-11-11","inv_rotx":10850.0,"val_rotx":11642.01,"inv_btmax":2550.0,"val_btmax":3189.16,"inv_bttrade":2350.06,"val_bttrade":2429.91,"rup_irina":11480.78,"rup_petru":5132.74},{"date":"2026-11-12","inv_rotx":10850.0,"val_rotx":11632.33,"inv_btmax":2550.0,"val_btmax":3193.96,"inv_bttrade":2350.06,"val_bttrade":2436.0,"rup_irina":11501.04,"rup_petru":5132.74},{"date":"2026-11-13","inv_rotx":10850.0,"val_rotx":11685.22,"inv_btmax":2550.0,"val_btmax":3202.66,"inv_bttrade":2350.06,"val_bttrade":2438.03,"rup_irina":11531.17,"rup_petru":5132.74},{"date":"2026-11-16","inv_rotx":10850.0,"val_rotx":11699.05,"inv_btmax":2550.0,"val_btmax":3214.53,"inv_bttrade":2350.06,"val_bttrade":2440.06,"rup_irina":11540.84,"rup_petru":5132.74},{"date":"2026-11-17","inv_rotx":10850.0,"val_rotx":11767.67,"inv_btmax":2550.0,"val_btmax":3226.73,"inv_bttrade":2350.06,"val_bttrade":2444.12,"rup_irina":11570.03,"rup_petru":5132.74},{"date":"2026-11-18","inv_rotx":10850.0,"val_rotx":11738.81,"inv_btmax":2550.0,"val_btmax":3209.92,"inv_bttrade":2350.06,"val_bttrade":2431.94,"rup_irina":11572.27,"rup_petru":5132.74},{"date":"2026-11-19","inv_rotx":10850.0,"val_rotx":11627.31,"inv_btmax":2550.0,"val_btmax":3184.81,"inv_bttrade":2350.06,"val_bttrade":2432.75,"rup_irina":11610.8,"rup_petru":5144.66},{"date":"2026-11-20","inv_rotx":10850.0,"val_rotx":11689.89,"inv_btmax":2550.0,"val_btmax":3188.77,"inv_bttrade":2350.06,"val_bttrade":2421.79,"rup_irina":11630.72,"rup_petru":5144.66},{"date":"2026-11-23","inv_rotx":10850.0,"val_rotx":11578.74,"inv_btmax":2550.0,"val_btmax":3152.95,"inv_bttrade":3344.26,"val_bttrade":3373.36,"rup_irina":11657.0,"rup_petru":5144.66},{"date":"2026-11-24","inv_rotx":10850.0,"val_rotx":11533.28,"inv_btmax":2550.0,"val_btmax":3159.18,"inv_bttrade":3344.26,"val_bttrade":3380.51,"rup_irina":11668.74,"rup_petru":5144.66},{"date":"2026-11-25","inv_rotx":10850.0,"val_rotx":11513.92,"inv_btmax":2550.0,"val_btmax":3149.25,"inv_bttrade":3344.26,"val_bttrade":3352.6,"rup_irina":11677.74,"rup_petru":5144.66},{"date":"2026-11-27","inv_rotx":10850.0,"val_rotx":11354.02,"inv_btmax":2550.0,"val_btmax":3109.86,"inv_bttrade":3344.26,"val_bttrade":3407.17,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-02","inv_rotx":10850.0,"val_rotx":11462.23,"inv_btmax":2550.0,"val_btmax":3126.54,"inv_bttrade":3344.26,"val_bttrade":3462.02,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-03","inv_rotx":10850.0,"val_rotx":11653.24,"inv_btmax":2550.0,"val_btmax":3163.72,"inv_bttrade":3344.26,"val_bttrade":3458.15,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-04","inv_rotx":10850.0,"val_rotx":11664.31,"inv_btmax":2550.0,"val_btmax":3164.05,"inv_bttrade":3344.26,"val_bttrade":3461.27,"rup_irina":11783.78,"rup_petru":5144.66},{"date":"2026-12-07","inv_rotx":10850.0,"val_rotx":11693.35,"inv_btmax":2550.0,"val_btmax":3159.11,"inv_bttrade":3356.6,"val_bttrade":3439.03,"rup_irina":11799.05,"rup_petru":5144.66}];
+
+let entries = [];
+let filteredEntries = [];
+let zoomStart = "";
+let zoomEnd = "";
+let totalChartInstance = null;
+let invChartInstance = null;
+let roiChartInstance = null;
+
+function initTheme() {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme === "light") {
+    document.body.classList.add("light-theme");
+  }
+  updateThemeButton();
+}
+
+function toggleTheme() {
+  document.body.classList.toggle("light-theme");
+  const isLight = document.body.classList.contains("light-theme");
+  localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
+  updateThemeButton();
+  renderCharts();
+}
+
+function updateThemeButton() {
+  const isLight = document.body.classList.contains("light-theme");
+  const btn = document.getElementById("themeToggleBtn");
+  btn.textContent = isLight ? "🌙 Dark Theme" : "☀️ White Theme";
+}
+
+function loadData() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      entries = JSON.parse(saved);
+    } catch (e) {
+      entries = [...INITIAL_DATA];
+    }
+  } else {
+    entries = [...INITIAL_DATA];
+    persist();
+  }
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+
+function fmt(n) {
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtPct(val, inv) {
+  if (val === null || inv === null || !inv || isNaN(val) || isNaN(inv)) return "—";
+  const pct = ((val - inv) / inv) * 100;
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+}
+
+function calcMetrics(row) {
+  const invPrincipal = (row.inv_rotx || 0) + (row.inv_btmax || 0) + (row.inv_bttrade || 0);
+  const invValue = (row.val_rotx || 0) + (row.val_btmax || 0) + (row.val_bttrade || 0);
+  const invGain = invValue - invPrincipal;
+  const invGainPct = invPrincipal > 0 ? (invGain / invPrincipal) * 100 : 0;
+  const rupTotal = (row.rup_irina || 0) + (row.rup_petru || 0);
+  const grandTotal = invValue + rupTotal;
+  return { invPrincipal, invValue, invGain, invGainPct, rupTotal, grandTotal };
+}
+
+function setQuickRange(range) {
+  document.querySelectorAll(".zoom-btn").forEach(btn => {
+    btn.classList.toggle("active-pill", btn.dataset.range === String(range));
+  });
+  if (!entries.length) return;
+  const maxDate = entries[entries.length - 1].date;
+  const minDate = entries[0].date;
+
+  if (range === "ytd") {
+    const yearPrefix = maxDate.slice(0, 4) + "-01-01";
+    zoomStart = yearPrefix < minDate ? minDate : yearPrefix;
+    zoomEnd = maxDate;
+  } else {
+    const endObj = new Date(maxDate + "T00:00:00");
+    endObj.setDate(endObj.getDate() - Number(range));
+    const startCandidate = endObj.toISOString().split("T")[0];
+    zoomStart = startCandidate < minDate ? minDate : startCandidate;
+    zoomEnd = maxDate;
+  }
+  document.getElementById("zoomStart").value = zoomStart;
+  document.getElementById("zoomEnd").value = zoomEnd;
+  applyFilterAndRender();
+}
+
+function applyCustomZoom() {
+  document.querySelectorAll(".zoom-btn").forEach(btn => btn.classList.remove("active-pill"));
+  zoomStart = document.getElementById("zoomStart").value;
+  zoomEnd = document.getElementById("zoomEnd").value;
+  applyFilterAndRender();
+}
+
+function applyFilterAndRender() {
+  filteredEntries = entries.filter(e => {
+    if (zoomStart && e.date < zoomStart) return false;
+    if (zoomEnd && e.date > zoomEnd) return false;
+    return true;
+  });
+  if (!filteredEntries.length) filteredEntries = [...entries];
+  renderAll();
+}
+
+function renderAll() {
+  if (!filteredEntries.length) return;
+  const latest = filteredEntries[filteredEntries.length - 1];
+  const firstInWindow = filteredEntries[0];
+  const prev = filteredEntries.length > 1 ? filteredEntries[filteredEntries.length - 2] : latest;
+
+  const m = calcMetrics(latest);
+  const mFirst = calcMetrics(firstInWindow);
+  const mPrev = calcMetrics(prev);
+  const deltaDay = m.grandTotal - mPrev.grandTotal;
+  const deltaWindow = m.grandTotal - mFirst.grandTotal;
+
+  document.getElementById("dateRangeLabel").textContent =
+    `Showing ${filteredEntries.length} of ${entries.length} snapshots (${firstInWindow.date} to ${latest.date}) • Window change: ${deltaWindow >= 0 ? "+" : ""}${fmt(deltaWindow)} RON`;
+  document.getElementById("rowCountLabel").textContent = `${filteredEntries.length} days shown`;
+
+  renderKpis();
+  renderTable();
+  renderCharts();
+}
+
+function renderKpis() {
+  if (!filteredEntries.length) return;
+  const latest = filteredEntries[filteredEntries.length - 1];
+  const prev = filteredEntries.length > 1 ? filteredEntries[filteredEntries.length - 2] : latest;
+  const m = calcMetrics(latest);
+  const mPrev = calcMetrics(prev);
+  const deltaDay = m.grandTotal - mPrev.grandTotal;
+
+  const gainCls = m.invGain >= 0 ? "pos" : "neg";
+  const gainSign = m.invGain >= 0 ? "+" : "";
+  const deltaCls = deltaDay >= 0 ? "pos" : "neg";
+  const deltaSign = deltaDay >= 0 ? "+" : "";
+
+  const grandDisplay = kpiCurrencyMode.grandTotal === "eur"
+    ? fmtEur(m.grandTotal)
+    : fmtLei(m.grandTotal);
+
+  const invDisplay = kpiCurrencyMode.invValue === "eur"
+    ? fmtEur(m.invValue)
+    : fmtLei(m.invValue);
+
+  const gainDisplay = kpiCurrencyMode.invGain === "eur"
+    ? fmtEurSigned(m.invGain, true)
+    : fmtLei(m.invGain, true);
+
+  const rupDisplay = kpiCurrencyMode.rupTotal === "eur"
+    ? fmtEur(m.rupTotal)
+    : fmtLei(m.rupTotal);
+
+  const deltaDisplay = kpiCurrencyMode.grandTotal === "eur"
+    ? `${deltaSign}${fmtEur(deltaDay)}`
+    : `${deltaSign}${fmtLei(deltaDay)}`;
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi tappable" onclick="toggleKpiCurrency('grandTotal')" title="Tap to switch between € and lei">
+      <div class="kpi-label">Grand Total (${latest.date})</div>
+      <div class="kpi-value">${grandDisplay}</div>
+      <div class="kpi-sub"><span class="${deltaCls}">${deltaDisplay} vs prev</span></div>
+    </div>
+    <div class="kpi tappable" onclick="toggleKpiCurrency('invValue')" title="Tap to switch between € and lei">
+      <div class="kpi-label">Active Investments Value</div>
+      <div class="kpi-value">${invDisplay}</div>
+      
+    </div>
+    <div class="kpi tappable" onclick="toggleKpiCurrency('invGain')" title="Tap to switch between € and lei">
+      <div class="kpi-label">Unrealized Investment Gain</div>
+      <div class="kpi-value ${gainCls}">${gainDisplay}</div>
+      <div class="kpi-sub ${gainCls}">${gainSign}${m.invGainPct.toFixed(2)}% (ROTX ${fmtPct(latest.val_rotx, latest.inv_rotx)} • Maxim ${fmtPct(latest.val_btmax, latest.inv_btmax)} • Trade ${fmtPct(latest.val_bttrade, latest.inv_bttrade)})</div>
+    </div>
+    <div class="kpi tappable" onclick="toggleKpiCurrency('rupTotal')" title="Tap to switch between € and lei">
+      <div class="kpi-label">Total Round-Ups</div>
+      <div class="kpi-value">${rupDisplay}</div>
+      <div class="kpi-sub">Irina: ${fmtEur(latest.rup_irina)} • Petru: ${fmtEur(latest.rup_petru)}</div>
+    </div>
+  `;
+}
+
+function renderTable() {
+  const tbody = document.getElementById("historyBody");
+  const reversed = [...filteredEntries].reverse();
+  tbody.innerHTML = reversed.map(row => {
+    const m = calcMetrics(row);
+    const cls = m.invGain >= 0 ? "pos" : "neg";
+    const sign = m.invGain >= 0 ? "+" : "";
+    return `
+      <tr>
+        <td><strong>${row.date}</strong></td>
+        <td><strong>${fmtEur(m.grandTotal)}</strong> <span class="subtitle">(${fmt(m.grandTotal)})</span></td>
+        <td>${fmtEur(m.invValue)} <span class="subtitle">(${fmt(m.invValue)})</span></td>
+        <td>${fmtEur(m.invPrincipal)} <span class="subtitle">(${fmt(m.invPrincipal)})</span></td>
+        <td class="${cls}">${sign}${fmtEur(m.invGain)} <span class="subtitle">(${sign}${fmt(m.invGain)})</span></td>
+        <td>${fmtEur(row.val_rotx)} <span class="subtitle">(${fmt(row.val_rotx)} • ${fmtPct(row.val_rotx, row.inv_rotx)})</span></td>
+        <td>${fmtEur(row.val_btmax)} <span class="subtitle">(${fmt(row.val_btmax)} • ${fmtPct(row.val_btmax, row.inv_btmax)})</span></td>
+        <td>${fmtEur(row.val_bttrade)} <span class="subtitle">(${fmt(row.val_bttrade)} • ${fmtPct(row.val_bttrade, row.inv_bttrade)})</span></td>
+        <td>${fmtEur(row.rup_irina)} <span class="subtitle">(${fmt(row.rup_irina)})</span></td>
+        <td>${fmtEur(row.rup_petru)} <span class="subtitle">(${fmt(row.rup_petru)})</span></td>
+        <td>${fmtEur(m.rupTotal)} <span class="subtitle">(${fmt(m.rupTotal)})</span></td>
+        <td><button class="del-btn danger" onclick="deleteEntry('${row.date}')">Delete</button></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function getChartColors() {
+  const styles = getComputedStyle(document.body);
+  return {
+    text: styles.getPropertyValue("--chart-text").trim(),
+    grid: styles.getPropertyValue("--grid-line").trim(),
+    muted: styles.getPropertyValue("--muted").trim()
+  };
+}
+
+function renderCharts() {
+  const c = getChartColors();
+  const labels = filteredEntries.map(e => e.date);
+  const grandSeries = filteredEntries.map(e => Number((calcMetrics(e).grandTotal / BNR_EUR_RON).toFixed(2)));
+  const invValSeries = filteredEntries.map(e => Number((calcMetrics(e).invValue / BNR_EUR_RON).toFixed(2)));
+  const invPrinSeries = filteredEntries.map(e => Number((calcMetrics(e).invPrincipal / BNR_EUR_RON).toFixed(2)));
+  const rupSeries = filteredEntries.map(e => Number((calcMetrics(e).rupTotal / BNR_EUR_RON).toFixed(2)));
+
+  const roiRotx = filteredEntries.map(e => (e.inv_rotx && e.val_rotx !== null) ? Number((((e.val_rotx - e.inv_rotx) / e.inv_rotx) * 100).toFixed(2)) : null);
+  const roiBtMax = filteredEntries.map(e => (e.inv_btmax && e.val_btmax !== null) ? Number((((e.val_btmax - e.inv_btmax) / e.inv_btmax) * 100).toFixed(2)) : null);
+  const roiBtTrade = filteredEntries.map(e => (e.inv_bttrade && e.val_bttrade !== null) ? Number((((e.val_bttrade - e.inv_bttrade) / e.inv_bttrade) * 100).toFixed(2)) : null);
+
+  const ptRadius = filteredEntries.length <= 35 ? 3 : 1.5;
+
+  const commonOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { labels: { color: c.text } } },
+    scales: {
+      x: { ticks: { color: c.muted, maxTicksLimit: 10 }, grid: { color: "transparent" } },
+      y: {
+        ticks: {
+          color: c.muted,
+          callback: v => `€${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+        },
+        grid: { color: c.grid }
+      }
+    }
+  };
+
+  if (totalChartInstance) totalChartInstance.destroy();
+  totalChartInstance = new Chart(document.getElementById("totalChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Grand Total (€ @ BNR)",
+          data: grandSeries,
+          borderColor: "#0284c7",
+          backgroundColor: "rgba(2, 132, 199, 0.12)",
+          fill: true,
+          tension: 0.2,
+          pointRadius: ptRadius
+        },
+        {
+          label: "Round-Ups Total (€ @ BNR)",
+          data: rupSeries,
+          borderColor: "#8b5cf6",
+          tension: 0.2,
+          pointRadius: ptRadius
+        },
+        {
+          label: "Investments Value (€ @ BNR)",
+          data: invValSeries,
+          borderColor: "#10b981",
+          tension: 0.2,
+          pointRadius: ptRadius
+        }
+      ]
+    },
+    options: commonOptions
+  });
+
+  if (invChartInstance) invChartInstance.destroy();
+  invChartInstance = new Chart(document.getElementById("invChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Investments Market Value (€ @ BNR)",
+          data: invValSeries,
+          borderColor: "#10b981",
+          backgroundColor: "rgba(16, 185, 129, 0.12)",
+          fill: true,
+          tension: 0.2,
+          pointRadius: ptRadius
+        },
+        {
+          label: "Invested Principal (€ @ BNR)",
+          data: invPrinSeries,
+          borderColor: "#f59e0b",
+          borderDash: [5, 5],
+          tension: 0.1,
+          pointRadius: ptRadius
+        }
+      ]
+    },
+    options: commonOptions
+  });
+
+  if (roiChartInstance) roiChartInstance.destroy();
+  roiChartInstance = new Chart(document.getElementById("roiChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "BT Maxim ROI (%)",
+          data: roiBtMax,
+          borderColor: "#10b981",
+          tension: 0.2,
+          pointRadius: ptRadius
+        },
+        {
+          label: "BT Index Romania ROTX ROI (%)",
+          data: roiRotx,
+          borderColor: "#0284c7",
+          tension: 0.2,
+          pointRadius: ptRadius
+        },
+        {
+          label: "BT Trade (BVB Spot) ROI (%)",
+          data: roiBtTrade,
+          borderColor: "#f59e0b",
+          tension: 0.2,
+          pointRadius: ptRadius
+        }
+      ]
+    },
+    options: {
+      ...commonOptions,
+      scales: {
+        x: { ticks: { color: c.muted, maxTicksLimit: 10 }, grid: { color: "transparent" } },
+        y: {
+          ticks: {
+            color: c.muted,
+            callback: v => `${v}%`
+          },
+          grid: { color: c.grid }
+        }
+      }
+    }
+  });
+}
+
+function prefillLatest() {
+  if (!entries.length) return;
+  const last = entries[entries.length - 1];
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("f_date").value = today;
+  document.getElementById("f_val_btmax").value = last.val_btmax ?? "";
+  document.getElementById("f_val_rotx").value = last.val_rotx ?? "";
+  document.getElementById("f_rup_petru").value = last.rup_petru ?? "";
+  document.getElementById("f_rup_irina").value = last.rup_irina ?? "";
+  document.getElementById("f_val_bttrade").value = last.val_bttrade ?? "";
+}
+
+function parseOpt(id) {
+  const v = document.getElementById(id).value;
+  return v === "" ? null : Number(v);
+}
+
+function getCarriedPrincipal(dt) {
+  const prior = [...entries].filter(item => item.date <= dt).sort((a, b) => a.date.localeCompare(b.date));
+  const ref = prior.length ? prior[prior.length - 1] : entries[entries.length - 1];
+  return {
+    inv_rotx: ref ? ref.inv_rotx : null,
+    inv_btmax: ref ? ref.inv_btmax : null,
+    inv_bttrade: ref ? ref.inv_bttrade : null
+  };
+}
+
+function saveEntry(e) {
+  e.preventDefault();
+  const dt = document.getElementById("f_date").value;
+  const existing = entries.find(item => item.date === dt);
+  const carried = existing ? {
+    inv_rotx: existing.inv_rotx,
+    inv_btmax: existing.inv_btmax,
+    inv_bttrade: existing.inv_bttrade
+  } : getCarriedPrincipal(dt);
+
+  const rec = {
+    date: dt,
+    inv_rotx: carried.inv_rotx,
+    val_rotx: parseOpt("f_val_rotx"),
+    inv_btmax: carried.inv_btmax,
+    val_btmax: parseOpt("f_val_btmax"),
+    inv_bttrade: carried.inv_bttrade,
+    val_bttrade: parseOpt("f_val_bttrade"),
+    rup_irina: parseOpt("f_rup_irina"),
+    rup_petru: parseOpt("f_rup_petru")
+  };
+  const idx = entries.findIndex(item => item.date === dt);
+  if (idx >= 0) {
+    entries[idx] = rec;
+  } else {
+    entries.push(rec);
+  }
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  persist();
+  if (zoomEnd && dt > zoomEnd) {
+    zoomEnd = dt;
+    document.getElementById("zoomEnd").value = dt;
+  }
+  applyFilterAndRender();
+  const msg = document.getElementById("statusMsg");
+  msg.textContent = `Saved entry for ${dt}.`;
+  setTimeout(() => { msg.textContent = ""; }, 3000);
+}
+
+function deleteEntry(dt) {
+  if (!confirm(`Delete snapshot for ${dt}?`)) return;
+  entries = entries.filter(e => e.date !== dt);
+  persist();
+  applyFilterAndRender();
+}
+
+function resetToBaseline() {
+  if (!confirm("Reset local storage back to the 139 snapshots (including 07.12.2026 BT Trade statement)?")) return;
+  entries = [...INITIAL_DATA];
+  persist();
+  setQuickRange("ytd");
+  prefillLatest();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `bt-portfolio-backup-${new Date().toISOString().split("T")[0]}.json`;
+  a.click();
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!Array.isArray(parsed)) throw new Error("Invalid JSON array");
+      entries = parsed;
+      entries.sort((a, b) => a.date.localeCompare(b.date));
+      persist();
+      setQuickRange("ytd");
+      alert(`Restored ${entries.length} daily records.`);
+    } catch (err) {
+      alert("Failed to restore JSON: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function exportCSV() {
+  const headers = ["date","inv_rotx","val_rotx","inv_btmax","val_btmax","inv_bttrade","val_bttrade","rup_irina","rup_petru","rup_total","inv_principal","inv_value","inv_gain","grand_total"];
+  const lines = [headers.join(",")];
+  entries.forEach(r => {
+    const m = calcMetrics(r);
+    lines.push([
+      r.date, r.inv_rotx ?? "", r.val_rotx ?? "", r.inv_btmax ?? "", r.val_btmax ?? "",
+      r.inv_bttrade ?? "", r.val_bttrade ?? "", r.rup_irina ?? "", r.rup_petru ?? "",
+      m.rupTotal.toFixed(2), m.invPrincipal.toFixed(2), m.invValue.toFixed(2),
+      m.invGain.toFixed(2), m.grandTotal.toFixed(2)
+    ].join(","));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `bt-portfolio-history-${new Date().toISOString().split("T")[0]}.csv`;
+  a.click();
+}
+
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+const _origUpdateThemeButton = updateThemeButton;
+updateThemeButton = function() {
+  _origUpdateThemeButton();
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", document.body.classList.contains("light-theme") ? "#ffffff" : "#0f172a");
+  }
+};
+if (metaThemeInit = document.querySelector('meta[name="theme-color"]')) {
+  metaThemeInit.setAttribute("content", document.body.classList.contains("light-theme") ? "#ffffff" : "#0f172a");
+}
+
+initTheme();
+loadData();
+setQuickRange("ytd");
+prefillLatest();
+</script>
+</body>
+</html>
