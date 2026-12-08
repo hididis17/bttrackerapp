@@ -404,8 +404,33 @@
 <script>
 const STORAGE_KEY = "bt_portfolio_tracker_v3_20261208";
 const THEME_KEY = "bt_portfolio_theme_v1";
-const BNR_EUR_RON = 5.3477; // BNR EUR/RON fixing (5.3477 RON per 1 EUR)
-const EUR_RATE = 1 / BNR_EUR_RON;
+const BNR_FALLBACK_EUR_RON = 5.3477; // BNR 07.12.2026 EUR/RON fixing fallback
+let BNR_EUR_RON = BNR_FALLBACK_EUR_RON;
+let EUR_RATE = 1 / BNR_EUR_RON;
+
+async function syncOfficialBnrRate() {
+  try {
+    const res = await fetch("https://curs.bnr.ro/nbrfxrates.xml", { cache: "no-store" });
+    if (!res.ok) return;
+    const xmlText = await res.text();
+    const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+    const eurRateNode = Array.from(doc.querySelectorAll("Rate")).find(
+      el => (el.getAttribute("currency") || "").trim().toUpperCase() === "EUR"
+    );
+    if (!eurRateNode) return;
+    const mult = parseFloat(eurRateNode.getAttribute("multiplier") || "1") || 1;
+    const val = parseFloat((eurRateNode.textContent || "").trim());
+    if (!isNaN(val) && val > 0) {
+      BNR_EUR_RON = val / mult;
+      EUR_RATE = 1 / BNR_EUR_RON;
+      if (typeof filteredEntries !== "undefined" && filteredEntries.length) {
+        renderAll();
+      }
+    }
+  } catch (_) {
+    // Keep BNR_FALLBACK_EUR_RON (or cached/offline state) silently
+  }
+}
 let historyCollapsed = false;
 
 const kpiCurrencyMode = {
@@ -967,7 +992,8 @@ updateThemeButton = function() {
     metaTheme.setAttribute("content", document.body.classList.contains("light-theme") ? "#ffffff" : "#0f172a");
   }
 };
-if (metaThemeInit = document.querySelector('meta[name="theme-color"]')) {
+const metaThemeInit = document.querySelector('meta[name="theme-color"]');
+if (metaThemeInit) {
   metaThemeInit.setAttribute("content", document.body.classList.contains("light-theme") ? "#ffffff" : "#0f172a");
 }
 
@@ -975,6 +1001,7 @@ initTheme();
 loadData();
 setQuickRange("ytd");
 prefillLatest();
+syncOfficialBnrRate();
 </script>
 </body>
 </html>
