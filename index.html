@@ -104,7 +104,7 @@
     button.danger:hover { border-color: var(--red); color: var(--red); }
     button.active-pill { background: var(--accent-bright); color: #ffffff; border-color: var(--accent-bright); }
     body:not(.light-theme) button.active-pill { color: #0f172a; }
-    button.mini-pill { padding: 3px 8px; font-size: 0.72rem; border-radius: 6px; }
+    button.mini-pill { padding: 4px 9px; font-size: 0.74rem; border-radius: 6px; }
 
     .kpi-grid {
       display: grid;
@@ -168,7 +168,6 @@
       gap: 8px;
     }
 
-    /* Chart + Right-Hand Inspector Layout */
     .charts-stack { display: flex; flex-direction: column; gap: 16px; margin-bottom: 18px; }
     .charts-stack .card { margin-bottom: 0; }
     .chart-split {
@@ -349,19 +348,46 @@
       width: 100%;
     }
     input:focus { outline: none; border-color: var(--accent-bright); }
+
     .contrib-box {
-      margin-top: 10px;
-      padding: 10px 12px;
+      margin-top: 12px;
+      padding: 12px;
       border-radius: 9px;
       background: var(--bg);
-      border: 1px dashed var(--border);
+      border: 1px solid var(--border);
+    }
+    .contrib-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .contrib-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-top: 8px;
     }
+    .principal-preview {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .principal-preview strong { color: var(--accent-bright); }
+
     .hint { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
     #statusMsg { font-size: 0.82rem; color: var(--green); margin-top: 8px; min-height: 18px; }
 
@@ -515,7 +541,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="f_date">Date</label>
-            <input type="date" id="f_date" required />
+            <input type="date" id="f_date" required onchange="updatePrincipalPreview()" />
           </div>
           <div class="form-group">
             <label for="f_val_btmax">On Hand BT Maxim (RON)</label>
@@ -540,27 +566,30 @@
         </div>
 
         <div class="contrib-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span style="font-size:0.78rem;font-weight:600;color:var(--text);">New Contribution / Deposit Added Today (Optional, RON)</span>
-            <button type="button" class="mini-pill" onclick="toggleContribInputs()" id="contribToggleBtn">+ Add Deposit</button>
-          </div>
-          <div id="contribFields" style="display:none;">
-            <div class="contrib-grid">
-              <div class="form-group">
-                <label for="f_add_btmax">+ BT Maxim (RON)</label>
-                <input type="number" step="0.01" id="f_add_btmax" placeholder="0.00" />
-              </div>
-              <div class="form-group">
-                <label for="f_add_rotx">+ ROTX (RON)</label>
-                <input type="number" step="0.01" id="f_add_rotx" placeholder="0.00" />
-              </div>
-              <div class="form-group">
-                <label for="f_add_bttrade">+ BT Trade (RON)</label>
-                <input type="number" step="0.01" id="f_add_bttrade" placeholder="0.00" />
-              </div>
+          <div class="contrib-header">
+            <span style="font-size:0.8rem;font-weight:700;color:var(--text);">Monthly / Buy-Day Investment Added (RON)</span>
+            <div class="preset-pills">
+              <button type="button" class="mini-pill" onclick="applyDepositPreset(350, 0, 0)" title="Add 350 RON to ROTX">+350 ROTX</button>
+              <button type="button" class="mini-pill" onclick="applyDepositPreset(0, 150, 0)" title="Add 150 RON to BT Maxim">+150 Maxim</button>
+              <button type="button" class="mini-pill" onclick="applyDepositPreset(350, 150, 0)" title="Add 350 ROTX + 150 BT Maxim">+500 Monthly Pack</button>
+              <button type="button" class="mini-pill danger" onclick="clearDepositInputs()" title="Clear deposit fields">Clear</button>
             </div>
-            <div class="hint" style="margin-top:6px;">Leave blank on normal days—principal carries forward automatically. Enter only new cash invested on buy days so unrealized gain stays accurate.</div>
           </div>
+          <div class="contrib-grid">
+            <div class="form-group">
+              <label for="f_add_rotx">+ ROTX Invested (RON)</label>
+              <input type="number" step="0.01" id="f_add_rotx" placeholder="0.00" oninput="updatePrincipalPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="f_add_btmax">+ BT Maxim Invested (RON)</label>
+              <input type="number" step="0.01" id="f_add_btmax" placeholder="0.00" oninput="updatePrincipalPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="f_add_bttrade">+ BT Trade Invested (RON)</label>
+              <input type="number" step="0.01" id="f_add_bttrade" placeholder="0.00" oninput="updatePrincipalPreview()" />
+            </div>
+          </div>
+          <div class="principal-preview" id="principalPreview"></div>
         </div>
 
         <button type="submit" class="primary" style="width:100%;margin-top:10px;">Save Daily Entry</button>
@@ -642,7 +671,6 @@ let historyCollapsed = false;
 
 let gainTaxMode = "gross";
 
-// Selected tapped index per chart (-1 means latest point in filteredEntries)
 const selectedChartIndex = {
   total: -1,
   inv: -1,
@@ -811,12 +839,53 @@ function toggleHistoryCollapse() {
   if (btnEl) btnEl.textContent = historyCollapsed ? "Expand Log" : "Collapse Log";
 }
 
-function toggleContribInputs() {
-  const box = document.getElementById("contribFields");
-  const btn = document.getElementById("contribToggleBtn");
-  const open = box.style.display === "none";
-  box.style.display = open ? "block" : "none";
-  btn.textContent = open ? "Hide Deposit" : "+ Add Deposit";
+function applyDepositPreset(addRotx, addBtMax, addBtTrade) {
+  const rotxEl = document.getElementById("f_add_rotx");
+  const maxEl = document.getElementById("f_add_btmax");
+  const tradeEl = document.getElementById("f_add_bttrade");
+  if (addRotx > 0) rotxEl.value = (Number(rotxEl.value || 0) + addRotx).toFixed(2);
+  if (addBtMax > 0) maxEl.value = (Number(maxEl.value || 0) + addBtMax).toFixed(2);
+  if (addBtTrade > 0) tradeEl.value = (Number(tradeEl.value || 0) + addBtTrade).toFixed(2);
+  updatePrincipalPreview();
+}
+
+function clearDepositInputs() {
+  document.getElementById("f_add_rotx").value = "";
+  document.getElementById("f_add_btmax").value = "";
+  document.getElementById("f_add_bttrade").value = "";
+  updatePrincipalPreview();
+}
+
+function updatePrincipalPreview() {
+  const previewEl = document.getElementById("principalPreview");
+  if (!previewEl || !entries.length) return;
+  const dt = document.getElementById("f_date").value || entries[entries.length - 1].date;
+  const existing = entries.find(item => item.date === dt);
+  const base = existing ? {
+    inv_rotx: existing.inv_rotx || 0,
+    inv_btmax: existing.inv_btmax || 0,
+    inv_bttrade: existing.inv_bttrade || 0
+  } : getCarriedPrincipal(dt);
+
+  const addRotx = parseOpt("f_add_rotx") || 0;
+  const addBtMax = parseOpt("f_add_btmax") || 0;
+  const addBtTrade = parseOpt("f_add_bttrade") || 0;
+
+  const baseTotal = base.inv_rotx + base.inv_btmax + base.inv_bttrade;
+  const addedTotal = addRotx + addBtMax + addBtTrade;
+  const newTotal = baseTotal + addedTotal;
+
+  if (Math.abs(addedTotal) > 0.001) {
+    previewEl.innerHTML = `
+      <span>Principal update: <strong>${fmt(baseTotal)} → ${fmt(newTotal)} RON</strong> (${fmtEur(newTotal)})</span>
+      <span class="pos">+${fmt(addedTotal)} RON added</span>
+    `;
+  } else {
+    previewEl.innerHTML = `
+      <span>Carried principal: <strong>${fmt(baseTotal)} RON</strong> (${fmtEur(baseTotal)})</span>
+      <span>Leave blank on non-deposit days</span>
+    `;
+  }
 }
 
 const INITIAL_DATA = [{"date":"2026-02-16","inv_rotx":7350.0,"val_rotx":6397.72,"inv_btmax":1200.0,"val_btmax":1456.72,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-17","inv_rotx":7700.0,"val_rotx":6778.63,"inv_btmax":1200.0,"val_btmax":1460.54,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-18","inv_rotx":7700.0,"val_rotx":6831.37,"inv_btmax":1200.0,"val_btmax":1471.09,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-02-19","inv_rotx":7700.0,"val_rotx":6883.5,"inv_btmax":1200.0,"val_btmax":1483.39,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-03-03","inv_rotx":8050.0,"val_rotx":6996.37,"inv_btmax":1350.0,"val_btmax":1549.38,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-04","inv_rotx":8050.0,"val_rotx":7053.97,"inv_btmax":1350.0,"val_btmax":1555.04,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-05","inv_rotx":8050.0,"val_rotx":7037.38,"inv_btmax":1350.0,"val_btmax":1549.53,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-07","inv_rotx":8050.0,"val_rotx":7035.71,"inv_btmax":1500.0,"val_btmax":1700.38,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-08","inv_rotx":8050.0,"val_rotx":7112.97,"inv_btmax":1500.0,"val_btmax":1710.42,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-09","inv_rotx":8400.0,"val_rotx":7514.65,"inv_btmax":1500.0,"val_btmax":1737.54,"inv_bttrade":null,"val_bttrade":null,"rup_irina":null,"rup_petru":null},{"date":"2026-04-14","inv_rotx":8400.0,"val_rotx":7520.72,"inv_btmax":1500.0,"val_btmax":1736.13,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8463.33,"rup_petru":4315.73},{"date":"2026-04-15","inv_rotx":8400.0,"val_rotx":7557.13,"inv_btmax":1500.0,"val_btmax":1751.05,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8463.33,"rup_petru":4332.86},{"date":"2026-04-16","inv_rotx":8400.0,"val_rotx":7633.04,"inv_btmax":1500.0,"val_btmax":1762.87,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8467.33,"rup_petru":4332.86},{"date":"2026-04-17","inv_rotx":8400.0,"val_rotx":7725.4,"inv_btmax":1500.0,"val_btmax":1776.3,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8539.66,"rup_petru":4342.62},{"date":"2026-04-24","inv_rotx":8400.0,"val_rotx":7637.35,"inv_btmax":1500.0,"val_btmax":1744.46,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8651.33,"rup_petru":4493.73},{"date":"2026-04-27","inv_rotx":8400.0,"val_rotx":7716.77,"inv_btmax":1500.0,"val_btmax":1758.58,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8651.33,"rup_petru":4493.73},{"date":"2026-05-06","inv_rotx":8400.0,"val_rotx":7538.65,"inv_btmax":1500.0,"val_btmax":1722.91,"inv_bttrade":null,"val_bttrade":null,"rup_irina":8709.22,"rup_petru":4502.7},{"date":"2026-05-11","inv_rotx":8750.0,"val_rotx":8172.73,"inv_btmax":1650.0,"val_btmax":1928.72,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8783.6,"rup_petru":4549.05},{"date":"2026-05-13","inv_rotx":8750.0,"val_rotx":8262.51,"inv_btmax":1650.0,"val_btmax":1942.69,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8803.0,"rup_petru":4549.05},{"date":"2026-05-14","inv_rotx":8750.0,"val_rotx":8303.38,"inv_btmax":1650.0,"val_btmax":1945.82,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8803.0,"rup_petru":4549.05},{"date":"2026-05-15","inv_rotx":8750.0,"val_rotx":8341.29,"inv_btmax":1650.0,"val_btmax":1956.62,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8808.02,"rup_petru":4549.05},{"date":"2026-05-18","inv_rotx":8750.0,"val_rotx":8436.42,"inv_btmax":1650.0,"val_btmax":1963.16,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8844.1,"rup_petru":4549.05},{"date":"2026-05-20","inv_rotx":8750.0,"val_rotx":8472.78,"inv_btmax":1650.0,"val_btmax":1979.81,"inv_bttrade":null,"val_bttrade":144.0,"rup_irina":8933.32,"rup_petru":4559.15},{"date":"2026-05-21","inv_rotx":8750.0,"val_rotx":8487.86,"inv_btmax":1650.0,"val_btmax":1991.07,"inv_bttrade":null,"val_bttrade":148.96,"rup_irina":8940.14,"rup_petru":4559.15},{"date":"2026-05-22","inv_rotx":8750.0,"val_rotx":8523.66,"inv_btmax":1650.0,"val_btmax":1996.37,"inv_bttrade":null,"val_bttrade":150.08,"rup_irina":8999.21,"rup_petru":4559.15},{"date":"2026-05-25","inv_rotx":8750.0,"val_rotx":8479.83,"inv_btmax":1650.0,"val_btmax":1984.7,"inv_bttrade":null,"val_bttrade":148.06,"rup_irina":9013.71,"rup_petru":4559.15},{"date":"2026-05-27","inv_rotx":8750.0,"val_rotx":8475.46,"inv_btmax":1650.0,"val_btmax":1998.81,"inv_bttrade":null,"val_bttrade":147.84,"rup_irina":9040.45,"rup_petru":4559.15},{"date":"2026-05-28","inv_rotx":8750.0,"val_rotx":8498.43,"inv_btmax":1650.0,"val_btmax":2011.73,"inv_bttrade":null,"val_bttrade":146.16,"rup_irina":9064.32,"rup_petru":4559.15},{"date":"2026-05-29","inv_rotx":8750.0,"val_rotx":8390.05,"inv_btmax":1650.0,"val_btmax":1993.56,"inv_bttrade":null,"val_bttrade":147.62,"rup_irina":9096.42,"rup_petru":4599.65},{"date":"2026-06-03","inv_rotx":8750.0,"val_rotx":8346.93,"inv_btmax":1650.0,"val_btmax":1984.38,"inv_bttrade":null,"val_bttrade":145.46,"rup_irina":9104.24,"rup_petru":4615.91},{"date":"2026-06-05","inv_rotx":8750.0,"val_rotx":8322.26,"inv_btmax":1650.0,"val_btmax":1980.14,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9163.92,"rup_petru":4637.51},{"date":"2026-06-08","inv_rotx":9100.0,"val_rotx":8722.58,"inv_btmax":1800.0,"val_btmax":2138.58,"inv_bttrade":null,"val_bttrade":302.53,"rup_irina":9178.28,"rup_petru":4637.51},{"date":"2026-06-09","inv_rotx":9100.0,"val_rotx":8720.23,"inv_btmax":1800.0,"val_btmax":2135.25,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9178.28,"rup_petru":4652.51},{"date":"2026-06-11","inv_rotx":9100.0,"val_rotx":8707.01,"inv_btmax":1800.0,"val_btmax":2141.25,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9186.89,"rup_petru":4652.51},{"date":"2026-06-12","inv_rotx":9100.0,"val_rotx":8750.03,"inv_btmax":1800.0,"val_btmax":2153.45,"inv_bttrade":null,"val_bttrade":302.7,"rup_irina":9197.39,"rup_petru":4787.69},{"date":"2026-06-15","inv_rotx":9100.0,"val_rotx":8803.63,"inv_btmax":1800.0,"val_btmax":2169.42,"inv_bttrade":null,"val_bttrade":306.82,"rup_irina":9210.87,"rup_petru":4787.69},{"date":"2026-06-16","inv_rotx":9100.0,"val_rotx":8803.48,"inv_btmax":1800.0,"val_btmax":2176.37,"inv_bttrade":null,"val_bttrade":306.47,"rup_irina":9210.87,"rup_petru":4787.69},{"date":"2026-06-17","inv_rotx":9100.0,"val_rotx":8806.71,"inv_btmax":1800.0,"val_btmax":2185.74,"inv_bttrade":null,"val_bttrade":309.6,"rup_irina":9241.91,"rup_petru":4787.69},{"date":"2026-06-18","inv_rotx":9100.0,"val_rotx":8909.05,"inv_btmax":1800.0,"val_btmax":2204.14,"inv_bttrade":null,"val_bttrade":312.04,"rup_irina":9267.69,"rup_petru":4787.69},{"date":"2026-06-19","inv_rotx":9100.0,"val_rotx":8998.32,"inv_btmax":1800.0,"val_btmax":2220.9,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9337.06,"rup_petru":4798.46},{"date":"2026-06-22","inv_rotx":9100.0,"val_rotx":8945.9,"inv_btmax":1800.0,"val_btmax":2213.61,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9359.88,"rup_petru":4798.46},{"date":"2026-06-23","inv_rotx":9100.0,"val_rotx":9004.78,"inv_btmax":1800.0,"val_btmax":2219.96,"inv_bttrade":null,"val_bttrade":312.91,"rup_irina":9386.0,"rup_petru":4798.46},{"date":"2026-06-24","inv_rotx":9100.0,"val_rotx":9045.01,"inv_btmax":1800.0,"val_btmax":2223.73,"inv_bttrade":null,"val_bttrade":313.49,"rup_irina":9403.78,"rup_petru":4798.46},{"date":"2026-06-25","inv_rotx":9100.0,"val_rotx":9062.48,"inv_btmax":1800.0,"val_btmax":2227.65,"inv_bttrade":null,"val_bttrade":321.84,"rup_irina":9422.19,"rup_petru":4798.46},{"date":"2026-06-26","inv_rotx":9100.0,"val_rotx":9279.93,"inv_btmax":1800.0,"val_btmax":2265.44,"inv_bttrade":null,"val_bttrade":323.29,"rup_irina":9439.05,"rup_petru":4798.46},{"date":"2026-06-29","inv_rotx":9100.0,"val_rotx":9269.8,"inv_btmax":1800.0,"val_btmax":2268.52,"inv_bttrade":null,"val_bttrade":324.57,"rup_irina":9440.38,"rup_petru":4798.46},{"date":"2026-06-30","inv_rotx":9100.0,"val_rotx":9296.82,"inv_btmax":1800.0,"val_btmax":2274.57,"inv_bttrade":null,"val_bttrade":328.98,"rup_irina":9482.03,"rup_petru":4798.46},{"date":"2026-07-01","inv_rotx":9100.0,"val_rotx":9434.1,"inv_btmax":1800.0,"val_btmax":2308.69,"inv_bttrade":null,"val_bttrade":336.11,"rup_irina":9519.73,"rup_petru":4798.46},{"date":"2026-07-02","inv_rotx":9100.0,"val_rotx":9602.22,"inv_btmax":1800.0,"val_btmax":2329.87,"inv_bttrade":null,"val_bttrade":344.93,"rup_irina":9524.14,"rup_petru":4798.46},{"date":"2026-07-03","inv_rotx":9100.0,"val_rotx":9822.02,"inv_btmax":1800.0,"val_btmax":2374.7,"inv_bttrade":null,"val_bttrade":344.93,"rup_irina":9549.02,"rup_petru":4798.46},{"date":"2026-07-06","inv_rotx":9100.0,"val_rotx":9862.84,"inv_btmax":1800.0,"val_btmax":2382.93,"inv_bttrade":null,"val_bttrade":502.24,"rup_irina":9569.05,"rup_petru":4798.46},{"date":"2026-07-07","inv_rotx":9450.0,"val_rotx":10217.68,"inv_btmax":1950.0,"val_btmax":2535.02,"inv_bttrade":null,"val_bttrade":496.86,"rup_irina":9571.65,"rup_petru":4798.46},{"date":"2026-07-09","inv_rotx":9450.0,"val_rotx":10123.12,"inv_btmax":1950.0,"val_btmax":2526.21,"inv_bttrade":null,"val_bttrade":491.06,"rup_irina":9591.81,"rup_petru":4798.46},{"date":"2026-07-10","inv_rotx":9450.0,"val_rotx":10199.29,"inv_btmax":1950.0,"val_btmax":2539.92,"inv_bttrade":null,"val_bttrade":504.67,"rup_irina":9617.78,"rup_petru":4798.46},{"date":"2026-07-13","inv_rotx":9450.0,"val_rotx":10333.08,"inv_btmax":1950.0,"val_btmax":2569.28,"inv_bttrade":null,"val_bttrade":500.64,"rup_irina":9629.4,"rup_petru":4798.46},{"date":"2026-07-14","inv_rotx":9450.0,"val_rotx":10214.95,"inv_btmax":1950.0,"val_btmax":2552.99,"inv_bttrade":null,"val_bttrade":499.13,"rup_irina":9629.4,"rup_petru":4798.46},{"date":"2026-07-15","inv_rotx":9450.0,"val_rotx":10121.29,"inv_btmax":1950.0,"val_btmax":2543.19,"inv_bttrade":null,"val_bttrade":501.48,"rup_irina":9656.88,"rup_petru":4798.46},{"date":"2026-07-16","inv_rotx":9450.0,"val_rotx":10251.89,"inv_btmax":1950.0,"val_btmax":2570.23,"inv_bttrade":null,"val_bttrade":513.66,"rup_irina":9656.89,"rup_petru":4798.46},{"date":"2026-07-17","inv_rotx":9450.0,"val_rotx":10471.13,"inv_btmax":1950.0,"val_btmax":2613.14,"inv_bttrade":null,"val_bttrade":512.82,"rup_irina":9701.0,"rup_petru":4809.26},{"date":"2026-07-20","inv_rotx":9450.0,"val_rotx":10426.12,"inv_btmax":1950.0,"val_btmax":2612.93,"inv_bttrade":null,"val_bttrade":513.58,"rup_irina":9733.9,"rup_petru":4809.26},{"date":"2026-07-21","inv_rotx":9450.0,"val_rotx":10448.32,"inv_btmax":1950.0,"val_btmax":2611.03,"inv_bttrade":null,"val_bttrade":523.82,"rup_irina":9735.94,"rup_petru":4809.26},{"date":"2026-07-22","inv_rotx":9450.0,"val_rotx":10656.76,"inv_btmax":1950.0,"val_btmax":2647.09,"inv_bttrade":null,"val_bttrade":530.88,"rup_irina":9766.12,"rup_petru":4809.26},{"date":"2026-07-23","inv_rotx":9450.0,"val_rotx":10760.15,"inv_btmax":1950.0,"val_btmax":2659.43,"inv_bttrade":null,"val_bttrade":531.55,"rup_irina":9772.26,"rup_petru":4809.26},{"date":"2026-07-24","inv_rotx":9450.0,"val_rotx":10789.49,"inv_btmax":1950.0,"val_btmax":2671.92,"inv_bttrade":454.42,"val_bttrade":528.53,"rup_irina":9790.36,"rup_petru":4827.29},{"date":"2026-07-27","inv_rotx":9450.0,"val_rotx":10704.65,"inv_btmax":1950.0,"val_btmax":2665.01,"inv_bttrade":454.42,"val_bttrade":530.04,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-28","inv_rotx":9450.0,"val_rotx":10740.84,"inv_btmax":1950.0,"val_btmax":2676.45,"inv_bttrade":454.42,"val_bttrade":533.32,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-29","inv_rotx":9450.0,"val_rotx":10824.0,"inv_btmax":1950.0,"val_btmax":2699.65,"inv_bttrade":454.42,"val_bttrade":530.46,"rup_irina":9828.34,"rup_petru":4827.29},{"date":"2026-07-30","inv_rotx":9450.0,"val_rotx":10782.49,"inv_btmax":1950.0,"val_btmax":2690.84,"inv_bttrade":454.42,"val_bttrade":525.42,"rup_irina":9860.42,"rup_petru":4827.29},{"date":"2026-07-31","inv_rotx":9450.0,"val_rotx":10708.61,"inv_btmax":1950.0,"val_btmax":2669.23,"inv_bttrade":454.42,"val_bttrade":530.04,"rup_irina":9871.52,"rup_petru":4827.29},{"date":"2026-08-03","inv_rotx":9450.0,"val_rotx":10761.51,"inv_btmax":1950.0,"val_btmax":2678.4,"inv_bttrade":454.42,"val_bttrade":534.58,"rup_irina":9880.72,"rup_petru":4861.46},{"date":"2026-08-04","inv_rotx":9450.0,"val_rotx":10832.36,"inv_btmax":1950.0,"val_btmax":2704.76,"inv_bttrade":454.42,"val_bttrade":533.23,"rup_irina":9893.76,"rup_petru":4865.21},{"date":"2026-08-05","inv_rotx":9450.0,"val_rotx":10780.67,"inv_btmax":1950.0,"val_btmax":2713.56,"inv_bttrade":454.42,"val_bttrade":529.2,"rup_irina":9903.54,"rup_petru":4865.21},{"date":"2026-08-10","inv_rotx":9450.0,"val_rotx":10566.3,"inv_btmax":1950.0,"val_btmax":2674.71,"inv_bttrade":604.71,"val_bttrade":679.32,"rup_irina":9906.54,"rup_petru":4919.91},{"date":"2026-08-11","inv_rotx":9800.0,"val_rotx":11037.02,"inv_btmax":2100.0,"val_btmax":2857.18,"inv_bttrade":604.71,"val_bttrade":676.94,"rup_irina":9916.42,"rup_petru":4919.81},{"date":"2026-08-12","inv_rotx":9800.0,"val_rotx":10977.19,"inv_btmax":2100.0,"val_btmax":2841.83,"inv_bttrade":604.71,"val_bttrade":681.16,"rup_irina":9946.69,"rup_petru":4919.81},{"date":"2026-08-13","inv_rotx":9800.0,"val_rotx":11085.22,"inv_btmax":2100.0,"val_btmax":2859.47,"inv_bttrade":604.71,"val_bttrade":681.16,"rup_irina":9976.57,"rup_petru":4919.81},{"date":"2026-08-14","inv_rotx":9800.0,"val_rotx":11118.04,"inv_btmax":2100.0,"val_btmax":2858.08,"inv_bttrade":604.71,"val_bttrade":681.48,"rup_irina":9981.97,"rup_petru":4919.81},{"date":"2026-08-17","inv_rotx":9800.0,"val_rotx":11062.92,"inv_btmax":2100.0,"val_btmax":2840.99,"inv_bttrade":604.71,"val_bttrade":679.54,"rup_irina":9981.97,"rup_petru":4919.81},{"date":"2026-08-18","inv_rotx":9800.0,"val_rotx":11043.92,"inv_btmax":2100.0,"val_btmax":2846.78,"inv_bttrade":604.71,"val_bttrade":682.34,"rup_irina":9995.72,"rup_petru":4919.81},{"date":"2026-08-19","inv_rotx":9800.0,"val_rotx":11111.6,"inv_btmax":2100.0,"val_btmax":2865.59,"inv_bttrade":604.71,"val_bttrade":689.58,"rup_irina":10056.4,"rup_petru":4931.11},{"date":"2026-08-20","inv_rotx":9800.0,"val_rotx":11180.37,"inv_btmax":2100.0,"val_btmax":2873.49,"inv_bttrade":604.71,"val_bttrade":687.96,"rup_irina":10071.77,"rup_petru":4931.11},{"date":"2026-08-21","inv_rotx":9800.0,"val_rotx":11160.9,"inv_btmax":2100.0,"val_btmax":2874.32,"inv_bttrade":604.71,"val_bttrade":688.5,"rup_irina":10124.15,"rup_petru":4931.11},{"date":"2026-08-24","inv_rotx":9800.0,"val_rotx":11162.63,"inv_btmax":2100.0,"val_btmax":2879.27,"inv_bttrade":604.71,"val_bttrade":688.5,"rup_irina":10135.0,"rup_petru":4931.11},{"date":"2026-08-26","inv_rotx":9800.0,"val_rotx":11163.57,"inv_btmax":2100.0,"val_btmax":2890.96,"inv_bttrade":604.71,"val_bttrade":680.4,"rup_irina":10175.53,"rup_petru":4931.11},{"date":"2026-09-03","inv_rotx":9800.0,"val_rotx":10559.54,"inv_btmax":2100.0,"val_btmax":2783.52,"inv_bttrade":604.71,"val_bttrade":653.94,"rup_irina":10344.45,"rup_petru":4931.11},{"date":"2026-09-04","inv_rotx":9800.0,"val_rotx":10678.08,"inv_btmax":2100.0,"val_btmax":2801.05,"inv_bttrade":748.95,"val_bttrade":793.32,"rup_irina":10386.26,"rup_petru":4931.11},{"date":"2026-09-07","inv_rotx":10150.0,"val_rotx":10917.86,"inv_btmax":2250.0,"val_btmax":2938.14,"inv_bttrade":748.95,"val_bttrade":789.23,"rup_irina":10402.86,"rup_petru":4931.11},{"date":"2026-09-08","inv_rotx":10150.0,"val_rotx":10926.62,"inv_btmax":2250.0,"val_btmax":2934.27,"inv_bttrade":748.95,"val_bttrade":791.87,"rup_irina":10402.86,"rup_petru":4931.11},{"date":"2026-09-09","inv_rotx":10150.0,"val_rotx":10910.07,"inv_btmax":2250.0,"val_btmax":2931.81,"inv_bttrade":748.95,"val_bttrade":778.8,"rup_irina":10418.86,"rup_petru":4931.11},{"date":"2026-09-11","inv_rotx":10150.0,"val_rotx":10594.24,"inv_btmax":2250.0,"val_btmax":2850.14,"inv_bttrade":748.95,"val_bttrade":778.8,"rup_irina":10498.83,"rup_petru":4931.11},{"date":"2026-09-14","inv_rotx":10150.0,"val_rotx":10531.95,"inv_btmax":2250.0,"val_btmax":2840.93,"inv_bttrade":748.95,"val_bttrade":757.68,"rup_irina":10507.55,"rup_petru":4942.24},{"date":"2026-09-15","inv_rotx":10150.0,"val_rotx":10535.84,"inv_btmax":2250.0,"val_btmax":2833.96,"inv_bttrade":748.95,"val_bttrade":743.95,"rup_irina":10516.66,"rup_petru":4942.24},{"date":"2026-09-25","inv_rotx":10150.0,"val_rotx":10068.99,"inv_btmax":2250.0,"val_btmax":2682.4,"inv_bttrade":748.95,"val_bttrade":733.92,"rup_irina":10516.66,"rup_petru":5008.97},{"date":"2026-09-28","inv_rotx":10150.0,"val_rotx":10186.76,"inv_btmax":2250.0,"val_btmax":2713.24,"inv_bttrade":748.95,"val_bttrade":719.4,"rup_irina":11005.41,"rup_petru":5013.47},{"date":"2026-09-30","inv_rotx":10150.0,"val_rotx":9983.66,"inv_btmax":2250.0,"val_btmax":2669.44,"inv_bttrade":748.95,"val_bttrade":719.4,"rup_irina":11009.36,"rup_petru":5013.47},{"date":"2026-10-01","inv_rotx":10150.0,"val_rotx":9927.7,"inv_btmax":2250.0,"val_btmax":2653.61,"inv_bttrade":748.95,"val_bttrade":712.8,"rup_irina":11019.88,"rup_petru":5013.47},{"date":"2026-10-02","inv_rotx":10150.0,"val_rotx":10194.54,"inv_btmax":2250.0,"val_btmax":2693.72,"inv_bttrade":896.46,"val_bttrade":891.91,"rup_irina":11045.9,"rup_petru":5034.53},{"date":"2026-10-05","inv_rotx":10500.0,"val_rotx":10696.7,"inv_btmax":2400.0,"val_btmax":2901.41,"inv_bttrade":896.46,"val_bttrade":927.46,"rup_irina":11045.9,"rup_petru":5083.22},{"date":"2026-10-06","inv_rotx":10500.0,"val_rotx":11085.1,"inv_btmax":2400.0,"val_btmax":2993.53,"inv_bttrade":896.46,"val_bttrade":928.09,"rup_irina":11067.09,"rup_petru":5104.22},{"date":"2026-10-07","inv_rotx":10500.0,"val_rotx":11166.26,"inv_btmax":2400.0,"val_btmax":2998.1,"inv_bttrade":896.46,"val_bttrade":924.3,"rup_irina":11078.45,"rup_petru":5104.22},{"date":"2026-10-08","inv_rotx":10500.0,"val_rotx":11068.66,"inv_btmax":2400.0,"val_btmax":2970.84,"inv_bttrade":896.46,"val_bttrade":919.24,"rup_irina":11092.95,"rup_petru":5104.22},{"date":"2026-10-09","inv_rotx":10500.0,"val_rotx":11068.49,"inv_btmax":2400.0,"val_btmax":2968.55,"inv_bttrade":896.46,"val_bttrade":923.04,"rup_irina":11140.34,"rup_petru":5104.22},{"date":"2026-10-12","inv_rotx":10500.0,"val_rotx":11020.53,"inv_btmax":2400.0,"val_btmax":2967.87,"inv_bttrade":2192.94,"val_bttrade":2219.2,"rup_irina":11142.94,"rup_petru":5104.22},{"date":"2026-10-13","inv_rotx":10500.0,"val_rotx":10975.42,"inv_btmax":2400.0,"val_btmax":2958.53,"inv_bttrade":2192.94,"val_bttrade":2226.42,"rup_irina":11160.8,"rup_petru":5104.22},{"date":"2026-10-14","inv_rotx":10500.0,"val_rotx":11042.84,"inv_btmax":2400.0,"val_btmax":2971.95,"inv_bttrade":2192.94,"val_bttrade":2247.7,"rup_irina":11167.84,"rup_petru":5104.22},{"date":"2026-10-15","inv_rotx":10500.0,"val_rotx":11148.66,"inv_btmax":2400.0,"val_btmax":2987.22,"inv_bttrade":2192.94,"val_bttrade":2287.6,"rup_irina":11167.84,"rup_petru":5104.22},{"date":"2026-10-16","inv_rotx":10500.0,"val_rotx":11352.25,"inv_btmax":2400.0,"val_btmax":3019.56,"inv_bttrade":2192.94,"val_bttrade":2304.32,"rup_irina":11188.76,"rup_petru":5104.22},{"date":"2026-10-19","inv_rotx":10500.0,"val_rotx":11414.13,"inv_btmax":2400.0,"val_btmax":3040.39,"inv_bttrade":2192.94,"val_bttrade":2340.8,"rup_irina":11235.89,"rup_petru":5115.58},{"date":"2026-10-20","inv_rotx":10500.0,"val_rotx":11531.02,"inv_btmax":2400.0,"val_btmax":3066.36,"inv_bttrade":2192.94,"val_bttrade":2331.3,"rup_irina":11252.85,"rup_petru":5115.58},{"date":"2026-10-21","inv_rotx":10500.0,"val_rotx":11566.4,"inv_btmax":2400.0,"val_btmax":3081.75,"inv_bttrade":2192.94,"val_bttrade":2336.24,"rup_irina":11281.69,"rup_petru":5115.58},{"date":"2026-10-22","inv_rotx":10500.0,"val_rotx":11582.84,"inv_btmax":2400.0,"val_btmax":3084.41,"inv_bttrade":2192.94,"val_bttrade":2314.2,"rup_irina":11288.23,"rup_petru":5115.58},{"date":"2026-10-23","inv_rotx":10500.0,"val_rotx":11505.02,"inv_btmax":2400.0,"val_btmax":3069.2,"inv_bttrade":2192.94,"val_bttrade":2302.8,"rup_irina":11313.98,"rup_petru":5115.58},{"date":"2026-10-26","inv_rotx":10500.0,"val_rotx":11402.72,"inv_btmax":2400.0,"val_btmax":3045.15,"inv_bttrade":2192.94,"val_bttrade":2291.02,"rup_irina":11370.71,"rup_petru":5115.58},{"date":"2026-10-27","inv_rotx":10500.0,"val_rotx":11326.08,"inv_btmax":2400.0,"val_btmax":3020.73,"inv_bttrade":2192.94,"val_bttrade":2292.54,"rup_irina":11374.23,"rup_petru":5115.58},{"date":"2026-10-28","inv_rotx":10500.0,"val_rotx":11328.77,"inv_btmax":2400.0,"val_btmax":3017.89,"inv_bttrade":2192.94,"val_bttrade":2314.2,"rup_irina":11374.23,"rup_petru":5115.58},{"date":"2026-10-29","inv_rotx":10500.0,"val_rotx":11455.21,"inv_btmax":2400.0,"val_btmax":3033.03,"inv_bttrade":2192.94,"val_bttrade":2331.3,"rup_irina":11389.91,"rup_petru":5132.74},{"date":"2026-11-02","inv_rotx":10500.0,"val_rotx":11547.12,"inv_btmax":2400.0,"val_btmax":3048.43,"inv_bttrade":2192.94,"val_bttrade":2321.42,"rup_irina":11398.63,"rup_petru":5132.74},{"date":"2026-11-03","inv_rotx":10500.0,"val_rotx":11530.51,"inv_btmax":2400.0,"val_btmax":3049.79,"inv_bttrade":2192.94,"val_bttrade":2303.18,"rup_irina":11404.19,"rup_petru":5132.74},{"date":"2026-11-04","inv_rotx":10500.0,"val_rotx":11446.33,"inv_btmax":2400.0,"val_btmax":3028.33,"inv_bttrade":2192.94,"val_bttrade":2316.1,"rup_irina":11413.06,"rup_petru":5132.74},{"date":"2026-11-05","inv_rotx":10500.0,"val_rotx":11503.85,"inv_btmax":2400.0,"val_btmax":3044.53,"inv_bttrade":2350.06,"val_bttrade":2456.3,"rup_irina":11413.06,"rup_petru":5132.74},{"date":"2026-11-06","inv_rotx":10850.0,"val_rotx":11733.1,"inv_btmax":2550.0,"val_btmax":3177.28,"inv_bttrade":2350.06,"val_bttrade":2411.64,"rup_irina":11444.19,"rup_petru":5132.74},{"date":"2026-11-09","inv_rotx":10850.0,"val_rotx":11546.59,"inv_btmax":2550.0,"val_btmax":3150.81,"inv_bttrade":2350.06,"val_bttrade":2421.79,"rup_irina":11471.08,"rup_petru":5132.74},{"date":"2026-11-10","inv_rotx":10850.0,"val_rotx":11582.89,"inv_btmax":2550.0,"val_btmax":3171.83,"inv_bttrade":2350.06,"val_bttrade":2427.88,"rup_irina":11472.06,"rup_petru":5132.74},{"date":"2026-11-11","inv_rotx":10850.0,"val_rotx":11642.01,"inv_btmax":2550.0,"val_btmax":3189.16,"inv_bttrade":2350.06,"val_bttrade":2429.91,"rup_irina":11480.78,"rup_petru":5132.74},{"date":"2026-11-12","inv_rotx":10850.0,"val_rotx":11632.33,"inv_btmax":2550.0,"val_btmax":3193.96,"inv_bttrade":2350.06,"val_bttrade":2436.0,"rup_irina":11501.04,"rup_petru":5132.74},{"date":"2026-11-13","inv_rotx":10850.0,"val_rotx":11685.22,"inv_btmax":2550.0,"val_btmax":3202.66,"inv_bttrade":2350.06,"val_bttrade":2438.03,"rup_irina":11531.17,"rup_petru":5132.74},{"date":"2026-11-16","inv_rotx":10850.0,"val_rotx":11699.05,"inv_btmax":2550.0,"val_btmax":3214.53,"inv_bttrade":2350.06,"val_bttrade":2440.06,"rup_irina":11540.84,"rup_petru":5132.74},{"date":"2026-11-17","inv_rotx":10850.0,"val_rotx":11767.67,"inv_btmax":2550.0,"val_btmax":3226.73,"inv_bttrade":2350.06,"val_bttrade":2444.12,"rup_irina":11570.03,"rup_petru":5132.74},{"date":"2026-11-18","inv_rotx":10850.0,"val_rotx":11738.81,"inv_btmax":2550.0,"val_btmax":3209.92,"inv_bttrade":2350.06,"val_bttrade":2431.94,"rup_irina":11572.27,"rup_petru":5132.74},{"date":"2026-11-19","inv_rotx":10850.0,"val_rotx":11627.31,"inv_btmax":2550.0,"val_btmax":3184.81,"inv_bttrade":2350.06,"val_bttrade":2432.75,"rup_irina":11610.8,"rup_petru":5144.66},{"date":"2026-11-20","inv_rotx":10850.0,"val_rotx":11689.89,"inv_btmax":2550.0,"val_btmax":3188.77,"inv_bttrade":2350.06,"val_bttrade":2421.79,"rup_irina":11630.72,"rup_petru":5144.66},{"date":"2026-11-23","inv_rotx":10850.0,"val_rotx":11578.74,"inv_btmax":2550.0,"val_btmax":3152.95,"inv_bttrade":3344.26,"val_bttrade":3373.36,"rup_irina":11657.0,"rup_petru":5144.66},{"date":"2026-11-24","inv_rotx":10850.0,"val_rotx":11533.28,"inv_btmax":2550.0,"val_btmax":3159.18,"inv_bttrade":3344.26,"val_bttrade":3380.51,"rup_irina":11668.74,"rup_petru":5144.66},{"date":"2026-11-25","inv_rotx":10850.0,"val_rotx":11513.92,"inv_btmax":2550.0,"val_btmax":3149.25,"inv_bttrade":3344.26,"val_bttrade":3352.6,"rup_irina":11677.74,"rup_petru":5144.66},{"date":"2026-11-27","inv_rotx":10850.0,"val_rotx":11354.02,"inv_btmax":2550.0,"val_btmax":3109.86,"inv_bttrade":3344.26,"val_bttrade":3407.17,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-02","inv_rotx":10850.0,"val_rotx":11462.23,"inv_btmax":2550.0,"val_btmax":3126.54,"inv_bttrade":3344.26,"val_bttrade":3462.02,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-03","inv_rotx":10850.0,"val_rotx":11653.24,"inv_btmax":2550.0,"val_btmax":3163.72,"inv_bttrade":3344.26,"val_bttrade":3458.15,"rup_irina":11770.24,"rup_petru":5144.66},{"date":"2026-12-04","inv_rotx":10850.0,"val_rotx":11664.31,"inv_btmax":2550.0,"val_btmax":3164.05,"inv_bttrade":3344.26,"val_bttrade":3461.27,"rup_irina":11783.78,"rup_petru":5144.66},{"date":"2026-12-07","inv_rotx":10850.0,"val_rotx":11693.35,"inv_btmax":2550.0,"val_btmax":3159.11,"inv_bttrade":3356.6,"val_bttrade":3439.03,"rup_irina":11799.05,"rup_petru":5144.66}];
@@ -1058,6 +1127,7 @@ function renderAll() {
   renderTable();
   renderCharts();
   updateChartReadouts();
+  updatePrincipalPreview();
 }
 
 function renderKpis() {
@@ -1407,6 +1477,7 @@ function prefillLatest() {
   document.getElementById("f_add_btmax").value = "";
   document.getElementById("f_add_rotx").value = "";
   document.getElementById("f_add_bttrade").value = "";
+  updatePrincipalPreview();
 }
 
 function parseOpt(id) {
